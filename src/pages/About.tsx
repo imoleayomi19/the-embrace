@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { motion } from "framer-motion";
+import { motion, useInView, useReducedMotion } from "framer-motion";
 import { Link } from "react-router-dom";
 import { ArrowRight } from "lucide-react";
 
@@ -154,6 +154,194 @@ const glowVariants = {
 const INSTALLATION_START_YEAR = 2019;
 const _yearsOfExperience = new Date().getFullYear() - INSTALLATION_START_YEAR;
 void _yearsOfExperience; // reserved for future use
+
+// ---------------------------------------------------------------
+// CORE VALUES - DISTRIBUTION BOARD STYLE
+// ---------------------------------------------------------------
+const CORE_VALUES = [
+  {
+    letter: "E",
+    title: "Excellence",
+    desc: "We pursue the highest standards of engineering, quality, and professionalism in everything we do.",
+    accent: "#FFC759",
+  },
+  {
+    letter: "I",
+    title: "Integrity",
+    desc: "We conduct business with honesty, transparency, and accountability.",
+    accent: "#00A3FF",
+  },
+  {
+    letter: "I",
+    title: "Innovation",
+    desc: "We embrace technology and continuous improvement to deliver sustainable solutions.",
+    accent: "#EA6936",
+  },
+  {
+    letter: "C",
+    title: "Customer Success",
+    desc: "We are committed to creating lasting value and exceptional experiences for our clients.",
+    accent: "#EE373D",
+  },
+  {
+    letter: "C",
+    title: "Collaboration",
+    desc: "We believe strong partnerships and teamwork drive exceptional outcomes.",
+    accent: "#2DD4BF",
+  },
+  {
+    letter: "S",
+    title: "Sustainability",
+    desc: "We contribute to a cleaner and more resilient future through responsible innovation.",
+    accent: "#4ADE80",
+  },
+];
+
+function CoreValuesBoard() {
+  const ref = useRef<HTMLDivElement | null>(null);
+  const inView = useInView(ref, { once: true, margin: "-120px" });
+  const reduceMotion = useReducedMotion();
+  const [on, setOn] = useState<boolean[]>(() => CORE_VALUES.map(() => false));
+
+  // One orchestrated moment: the breakers switch on one after another
+  // when the board scrolls into view.
+  useEffect(() => {
+    if (!inView) return;
+    if (reduceMotion) {
+      setOn(CORE_VALUES.map(() => true));
+      return;
+    }
+    const timers = CORE_VALUES.map((_, i) =>
+      setTimeout(
+        () => setOn((prev) => prev.map((v, j) => (j === i ? true : v))),
+        400 + i * 350
+      )
+    );
+    return () => timers.forEach(clearTimeout);
+  }, [inView, reduceMotion]);
+
+  const toggle = (i: number) =>
+    setOn((prev) => prev.map((v, j) => (j === i ? !v : v)));
+
+  const liveCount = on.filter(Boolean).length;
+
+  return (
+    <section className="relative overflow-hidden mx-5 mt-5 py-12 md:py-16 rounded-3xl bg-primary">
+      {/* faint wiring grid */}
+      <div
+        className="absolute inset-0 opacity-[0.07]"
+        style={{
+          backgroundImage:
+            "linear-gradient(rgba(255,255,255,1) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,1) 1px, transparent 1px)",
+          backgroundSize: "48px 48px",
+        }}
+      />
+
+      <div className="container mx-auto px-4 md:px-6 relative z-10">
+        <div className="max-w-3xl mx-auto text-center mb-10 md:mb-14">
+          <h2 className="text-3xl sm:text-4xl lg:text-5xl font-anton font-extrabold text-white mb-4">
+            Our Core Values
+          </h2>
+        </div>
+
+        {/* The board */}
+        <div
+          ref={ref}
+          className="relative max-w-6xl mx-auto rounded-2xl border border-white/15 bg-black/25 backdrop-blur-sm p-4 sm:p-6 md:p-8"
+        >
+          {/* corner screws */}
+          {["top-3 left-3", "top-3 right-3", "bottom-3 left-3", "bottom-3 right-3"].map((pos) => (
+            <span
+              key={pos}
+              className={`absolute ${pos} w-2 h-2 rounded-full bg-white/20 ring-1 ring-white/10`}
+              aria-hidden="true"
+            />
+          ))}
+
+          {/* status strip */}
+          <div
+            className="flex items-center justify-between gap-4 mb-6 px-1 text-white/60 font-montserrat text-xs sm:text-sm font-medium"
+            aria-live="polite"
+          >
+            <span>Embrace values board</span>
+            <span className="flex items-center gap-2">
+              <span
+                className="w-2 h-2 rounded-full transition-colors duration-300"
+                style={{
+                  backgroundColor: liveCount === CORE_VALUES.length ? "#4ADE80" : "#FFC759",
+                  boxShadow: `0 0 8px ${liveCount === CORE_VALUES.length ? "#4ADE80" : "#FFC759"}`,
+                }}
+              />
+              {liveCount} of {CORE_VALUES.length} live
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-5">
+            {CORE_VALUES.map((v, i) => {
+              const isOn = on[i];
+              return (
+                <div
+                  key={v.title}
+                  onClick={() => toggle(i)}
+                  className="relative overflow-hidden flex items-center gap-5 rounded-xl border p-5 md:p-6 cursor-pointer select-none transition-all duration-500"
+                  style={{
+                    borderColor: isOn ? `${v.accent}66` : "rgba(255,255,255,0.12)",
+                    background: isOn
+                      ? `linear-gradient(135deg, ${v.accent}26 0%, rgba(255,255,255,0.03) 65%)`
+                      : "rgba(255,255,255,0.03)",
+                    boxShadow: isOn ? `0 0 28px -8px ${v.accent}80` : "none",
+                  }}
+                >
+                  {/* stamped letter */}
+                  <span
+                    className="absolute -right-1 -bottom-5 text-[110px] leading-none font-anton font-extrabold pointer-events-none transition-opacity duration-500"
+                    style={{ color: v.accent, opacity: isOn ? 0.1 : 0.03 }}
+                    aria-hidden="true"
+                  >
+                    {v.letter}
+                  </span>
+
+                  {/* toggle switch */}
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={isOn}
+                    aria-label={v.title}
+                    className="relative shrink-0 w-10 h-[68px] rounded-lg border border-white/20 bg-black/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                  >
+                    <span
+                      className="absolute left-1 top-1 w-7 h-7 rounded-md transition-transform duration-300 ease-out"
+                      style={{
+                        transform: isOn ? "translateY(0)" : "translateY(32px)",
+                        backgroundColor: isOn ? v.accent : "#64748B",
+                        boxShadow: isOn ? `0 0 14px ${v.accent}` : "none",
+                      }}
+                    />
+                  </button>
+
+                  <div className="relative z-10 min-w-0">
+                    <h3
+                      className="font-montserrat font-bold text-lg mb-1 transition-colors duration-500"
+                      style={{ color: isOn ? "#fff" : "rgba(255,255,255,0.5)" }}
+                    >
+                      {v.title}
+                    </h3>
+                    <p
+                      className="font-poppins text-sm leading-relaxed transition-colors duration-500"
+                      style={{ color: isOn ? "rgba(255,255,255,0.8)" : "rgba(255,255,255,0.35)" }}
+                    >
+                      {v.desc}
+                    </p>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
 
 export function About() {
   const title = "ABOUT US";
@@ -866,169 +1054,8 @@ export function About() {
         </div>
       </section>
 
-      {/* OUR CORE VALUES - SOLAR STYLE WITH ANIMATED GRADIENT */}
-      <section className="relative overflow-hidden ml-5 mr-5 mt-5 pt-10 pb-10 rounded-3xl">
-        {/* Animated Gradient Background */}
-        <div
-          className="absolute inset-0"
-          style={{
-            background: `linear-gradient(
-        -45deg, 
-        #002060 0%, 
-        #066906 25%, 
-        #FFC759 50%, 
-        #EA6936 75%, 
-        #EE373D 100%
-      )`,
-            backgroundSize: '400% 400%',
-            animation: 'gradientShift 15s ease infinite',
-          }}
-        />
-
-        {/* Animated mesh pattern overlay */}
-        <div
-          className="absolute inset-0 opacity-10"
-          style={{
-            backgroundImage: `radial-gradient(circle at 2px 2px, rgba(255,255,255,0.15) 1px, transparent 0)`,
-            backgroundSize: '40px 40px',
-          }}
-        />
-
-        {/* Add keyframes for gradient animation */}
-        <style>{`
-    @keyframes gradientShift {
-      0% { background-position: 0% 50%; }
-      50% { background-position: 100% 50%; }
-      100% { background-position: 0% 50%; }
-    }
-  `}</style>
-
-        <div className="container mx-auto px-4 md:px-6 relative z-10">
-          <motion.div
-            className="text-center max-w-3xl mx-auto mb-16"
-            {...fadeIn}
-          >
-            {/* Main Headline - Anton ExtraBold */}
-            <h2 className="text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-anton font-extrabold mt-2 mb-4 text-white drop-shadow-lg">
-              Our Core Values
-            </h2>
-            {/* Body Text - Source Sans Pro/Poppins Regular */}
-            <p className="text-secondary font-poppins font-normal text-lg drop-shadow-md">
-              These principles guide everything we do and shape our commitment to excellence.
-            </p>
-          </motion.div>
-
-          {/* SOLAR-style Vertical Panels - Border Radius on Container */}
-          <motion.div
-            className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-0 text-center p-3"
-            variants={staggerContainer}
-            initial="initial"
-            whileInView="whileInView"
-          >
-            {[
-              {
-                letter: "E",
-                title: "Excellence",
-                desc: "We pursue the highest standards of engineering, quality, and professionalism in everything we do.",
-                color: "text-white",
-                borderColor: "border-secondary/30",
-                bgColor: "bg-white/95",
-                textColor: "text-primary",
-              },
-              {
-                letter: "I",
-                title: "Integrity",
-                desc: "We conduct business with honesty, transparency, and accountability.",
-                color: "text-white",
-                borderColor: "border-alternativeO/30",
-                bgColor: "bg-white/95",
-                textColor: "text-primary",
-              },
-              {
-                letter: "I",
-                title: "Innovation",
-                desc: "We embrace technology and continuous improvement to deliver sustainable solutions.",
-                color: "text-white",
-                borderColor: "border-alternativeR/30",
-                bgColor: "bg-white/95",
-                textColor: "text-primary",
-              },
-              {
-                letter: "C",
-                title: "Customer Success",
-                desc: "We are committed to creating lasting value and exceptional experiences for our clients.",
-                color: "text-white",
-                borderColor: "border-alternative/30",
-                bgColor: "bg-white/95",
-                textColor: "text-primary",
-              },
-              {
-                letter: "C",
-                title: "Collaboration",
-                desc: "We believe strong partnerships and teamwork drive exceptional outcomes.",
-                color: "text-white",
-                borderColor: "border-primary/30",
-                bgColor: "bg-white/95",
-                textColor: "text-primary",
-              },
-              {
-                letter: "S",
-                title: "Sustainability",
-                desc: "We contribute to a cleaner and more resilient future through responsible innovation.",
-                color: "text-white",
-                borderColor: "border-green-600/30",
-                bgColor: "bg-white/95",
-                textColor: "text-primary",
-              },
-            ].map((value, idx) => (
-              <motion.div
-                key={idx}
-                variants={fadeIn}
-                className={`group relative h-[450px] md:h-[550px] overflow-hidden backdrop-blur-sm transition-all duration-500 hover:scale-105 hover:z-20 hover:shadow-2xl ${idx !== 1 && idx !== 3 && idx !== 5 ? 'border-r border-white/20' : ''
-                  } ${idx !== 5 ? 'md:border-r md:border-white/20' : ''
-                  }`}
-                style={{
-                  background: value.bgColor,
-                }}
-              >
-                {/* Large Letter - Anton ExtraBold with brand colors - SHARP & VISIBLE */}
-                <div className="absolute top-12 left-1/2 -translate-x-1/2">
-                  <span
-                    className={`text-5xl sm:text-6xl md:text-7xl lg:text-8xl font-anton font-extrabold ${value.color} transition-opacity duration-500`}
-                    style={{
-                      textShadow: '0 2px 10px rgba(0,0,0,0.2)',
-                      WebkitFontSmoothing: 'antialiased',
-                      MozOsxFontSmoothing: 'grayscale',
-                    }}
-                  >
-                    {value.letter}
-                  </span>
-                </div>
-
-                {/* Content Container */}
-                <div className="absolute inset-0 flex flex-col justify-between p-4">
-                  {/* Middle Section - Title (Montserrat Bold) - INCREASED TOP MARGIN */}
-                  <div className="flex-grow flex items-center justify-center pt-56">
-                    <h3 className={`text-sm md:text-base font-montserrat font-bold ${value.textColor} text-center leading-none px-2 drop-shadow-sm`}>
-                      {value.title}
-                    </h3>
-                  </div>
-
-                  {/* Bottom Section - Description (Source Sans Pro/Poppins Regular) - WHITE TEXT */}
-                  <div className="pb-8 mb-2">
-                    <p className="text-white font-poppins font-normal text-xs text-center leading-relaxed opacity-0 group-hover:opacity-100 transition-opacity duration-500 transform translate-y-4 group-hover:translate-y-0 px-2">
-                      {value.desc}
-                    </p>
-                  </div>
-                </div>
-
-                {/* Colored top border accent */}
-                <div className={`absolute top-0 left-0 right-0 h-1.5 ${value.color.replace('text-', 'bg-')}`} />
-              </motion.div>
-            ))}
-          </motion.div>
-        </div>
-      </section>
+      {/* OUR CORE VALUES - DISTRIBUTION BOARD STYLE */}
+      <CoreValuesBoard />
 
       {/* OUR COMMITMENT */}
       <section className="py-24 bg-white overflow-hidden">
