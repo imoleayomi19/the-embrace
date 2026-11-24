@@ -3,63 +3,6 @@ import { motion, useInView, useReducedMotion } from "framer-motion";
 import { Link } from "react-router-dom";
 import { ArrowRight } from "lucide-react";
 
-
-// Add this CountUp component
-function CountUp({
-  target,
-  duration = 2000,
-  suffix = "",
-  format = (value: number) => value.toString(),
-  className,
-}: {
-  target: number;
-  duration?: number;
-  suffix?: string;
-  format?: (value: number) => string;
-  className?: string;
-}) {
-  const [value, setValue] = useState(0);
-  const ref = useRef<HTMLSpanElement | null>(null);
-  const animatedRef = useRef(false);
-
-  useEffect(() => {
-    const node = ref.current;
-    if (!node) return;
-
-    let rafId = 0;
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting && !animatedRef.current) {
-          animatedRef.current = true;
-          const startTime = performance.now();
-
-          const step = (timestamp: number) => {
-            const progress = Math.min((timestamp - startTime) / duration, 1);
-            setValue(Math.round(progress * target));
-            if (progress < 1) rafId = requestAnimationFrame(step);
-          };
-
-          rafId = requestAnimationFrame(step);
-        }
-      },
-      { threshold: 0.3, rootMargin: "0px 0px -100px 0px" }
-    );
-
-    observer.observe(node);
-    return () => {
-      observer.disconnect();
-      cancelAnimationFrame(rafId);
-    };
-  }, [target, duration]);
-
-  return (
-    <span ref={ref} className={className}>
-      {format(value)}
-      {suffix}
-    </span>
-  );
-}
-
 const fadeIn = {
   initial: { opacity: 0, y: 20 },
   whileInView: { opacity: 1, y: 0 },
@@ -136,8 +79,6 @@ const particleVariants = {
   }),
 };
 
-
-
 // Glow pulse
 const glowVariants = {
   animate: {
@@ -154,6 +95,24 @@ const glowVariants = {
 const INSTALLATION_START_YEAR = 2019;
 const _yearsOfExperience = new Date().getFullYear() - INSTALLATION_START_YEAR;
 void _yearsOfExperience; // reserved for future use
+
+// ---------------------------------------------------------------
+// MILESTONES - listed newest first (timeline reads top to bottom)
+// ---------------------------------------------------------------
+const MILESTONES = [
+  {
+    year: "2026",
+    desc: "Embrace Technologies was incorporated as a Limited Liability Company, formalising our growth as an energy and smart infrastructure engineering company.",
+  },
+  {
+    year: "2021",
+    desc: "We registered as a business name with the Corporate Affairs Commission (CAC) and commenced formal operations.",
+  },
+  {
+    year: "2019",
+    desc: "Embrace Technologies was founded, laying the foundation for our energy and smart infrastructure solutions.",
+  },
+];
 
 // ---------------------------------------------------------------
 // CORE VALUES - DISTRIBUTION BOARD STYLE
@@ -345,34 +304,6 @@ function CoreValuesBoard() {
 
 export function About() {
   const title = "ABOUT US";
-  const [activeMilestone, setActiveMilestone] = useState(0);
-
-  const milestones = [
-    {
-      year: 2019,
-      title: "Founded",
-      image: "./founded.webp",
-    },
-    {
-      year: 2021,
-      title: "Registered as Business Name With CAC",
-      image: "./register.webp",
-    },
-    {
-      year: 2026,
-      title: "Incorporated as a Limited Liability Company",
-      image: "./limited.webp",
-    },
-  ];
-
-  // Auto-rotate milestones
-  useEffect(() => {
-    const interval = setInterval(() => {
-      setActiveMilestone((current) => (current + 1) % milestones.length);
-    }, 5000); // Change every 5 seconds
-
-    return () => clearInterval(interval);
-  }, []);
 
   return (
     <main className="w-full overflow-hidden">
@@ -869,83 +800,75 @@ export function About() {
         </div>
       </section>
 
-      {/* MILESTONES TIMELINE - CAROUSEL STYLE */}
-      <section className="py-16 bg-white overflow-hidden">
-        <div className="container mx-auto px-10 md:px-6">
-          <motion.div
-            className="text-center mb-12"
-            {...fadeIn}
-          >
-            <h3 className="text-3xl font-black md:text-4xl mb-4 tracking-wider font-extrabold uppercase bg-gradient-to-r from-[#003399] via-[#0057D9] to-[#00A3FF] bg-clip-text text-transparent font-montserrat">
-              OUR MILESTONE JOURNEY
-            </h3>
-            <p className="text-gray-600 font-poppins font-normal text-lg max-w-2xl mx-auto">
-              A journey of growth, impact, & excellence
-            </p>
-          </motion.div>
+      {/* OUR MILESTONE JOURNEY - IMAGE LEFT, VERTICAL TIMELINE RIGHT */}
+      <section className="py-16 md:py-20 bg-white overflow-hidden">
+        <div className="container mx-auto px-4 md:px-6">
+          <div className="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-16 items-start">
+            {/* Left: 2026 panel image */}
+            <motion.div
+              initial={{ opacity: 0, x: -40 }}
+              whileInView={{ opacity: 1, x: 0 }}
+              viewport={{ once: true, margin: "-100px" }}
+              transition={{ duration: 0.7 }}
+              className="relative"
+            >
+              <div className="rounded-2xl overflow-hidden shadow-[0_20px_50px_-12px_rgba(0,0,0,0.25)] aspect-[4/3] lg:aspect-auto lg:h-[420px]">
+                <img
+                  src="./limited.webp"
+                  alt="Embrace Technologies incorporated as a Limited Liability Company in 2026"
+                  className="w-full h-full object-cover"
+                />
+              </div>
+            </motion.div>
 
-          {/* Carousel Container */}
-          <div className="relative flex items-center justify-center h-[300px] md:h-[400px] mb-12 md:mb-16">
-            {milestones.map((milestone, index) => {
-              // Calculate position relative to active index
-              const diff = index - activeMilestone;
-              const isActive = diff === 0;
-              const isLeft = diff === -1 || (diff === 2 && milestones.length === 3);
-              const isRight = diff === 1 || (diff === -2 && milestones.length === 3);
+            {/* Right: heading + timeline */}
+            <div>
+              <motion.h3
+                {...fadeIn}
+                className="text-3xl md:text-4xl font-montserrat font-semibold text-alternativeO mb-8"
+              >
+                Our Milestone Journey
+              </motion.h3>
 
-              return (
-                <motion.div
-                  key={index}
-                  initial={{ opacity: 0, x: 300 }}
-                  animate={{
-                    opacity: isActive ? 1 : 0.6,
-                    x: isActive ? 0 : isLeft ? -280 : isRight ? 280 : diff < 0 ? -400 : 400,
-                    scale: isActive ? 1 : 0.9,
-                    rotate: isActive ? 0 : isLeft ? -4 : isRight ? 4 : 0,
-                    zIndex: isActive ? 30 : isLeft || isRight ? 20 : 10,
-                    filter: isActive ? 'blur(0px)' : 'blur(2px)',
-                  }}
-                  transition={{
-                    duration: 0.8,
-                    ease: [0.4, 0, 0.2, 1],
-                  }}
-                  className="absolute w-80 md:w-96 h-96 rounded-3xl overflow-hidden cursor-pointer"
-                  onClick={() => setActiveMilestone(index)}
-                >
-                  {/* Card Image */}
-                  <div className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: `url('${milestone.image}')` }} />
+              <ol className="relative">
+                {MILESTONES.map((m, idx) => {
+                  const isLast = idx === MILESTONES.length - 1;
+                  return (
+                    <motion.li
+                      key={m.year}
+                      initial={{ opacity: 0, y: 20 }}
+                      whileInView={{ opacity: 1, y: 0 }}
+                      viewport={{ once: true, margin: "-60px" }}
+                      transition={{ duration: 0.5, delay: idx * 0.15 }}
+                      className={`relative pl-12 ${isLast ? "" : "pb-9"}`}
+                    >
+                      {/* connecting line to next dot */}
+                      {!isLast && (
+                        <span
+                          className="absolute left-[8px] top-4 -bottom-0 w-[3px] rounded-full bg-secondary"
+                          aria-hidden="true"
+                        />
+                      )}
 
-                  {/* Gradient Overlay */}
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/40 to-transparent" />
+                      {/* dot with soft halo */}
+                      <span
+                        className="absolute left-0 top-0.5 flex items-center justify-center w-[19px] h-[19px] rounded-full bg-secondary/30"
+                        aria-hidden="true"
+                      >
+                        <span className="w-3 h-3 rounded-full bg-secondary" />
+                      </span>
 
-                  {/* Content */}
-                  <div className="absolute inset-0 flex flex-col justify-end p-6">
-                    <div className={`text-6xl font-anton font-extrabold mb-2 transition-all duration-500 ${isActive ? 'text-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.6)]' : 'text-white/30'}`}>
-                      <CountUp
-                        target={milestone.year}
-                        duration={2000}
-                        className=""
-                      />
-                    </div>
-                    <h3 className={`font-montserrat font-bold text-lg leading-tight transition-all duration-500 ${isActive ? 'text-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.6)]' : 'text-white/50'}`}>
-                      {milestone.title}
-                    </h3>
-                  </div>
-                </motion.div>
-              );
-            })}
-          </div>
-          {/* Navigation Dots */}
-          <div className="flex justify-center gap-3 mt-8">
-            {milestones.map((_, index) => (
-              <button
-                key={index}
-                onClick={() => setActiveMilestone(index)}
-                className={`w-3 h-3 rounded-full transition-all duration-300 ${index === activeMilestone ? 'bg-primary w-8' : 'bg-slate-300'
-                  }`}
-                aria-label={`Go to milestone ${index + 1}`}
-              />
-            ))}
+                      <h4 className="text-xl font-montserrat font-bold text-alternativeO leading-tight mb-2">
+                        {m.year}
+                      </h4>
+                      <p className="text-slate-500 font-poppins font-normal text-base leading-relaxed max-w-xl">
+                        {m.desc}
+                      </p>
+                    </motion.li>
+                  );
+                })}
+              </ol>
+            </div>
           </div>
         </div>
       </section>
