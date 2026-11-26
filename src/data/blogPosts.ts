@@ -216,10 +216,7 @@ export const blogPosts: BlogPost[] = [// Paste these two entries at the TOP of t
         <li><strong>Battery depth of discharge:</strong> how much of the battery can safely be used each day.</li>
       </ul>
       <p>Cheap installers guess, and the system struggles daily.</p>
-      <figure class="my-6 sm:float-right sm:ml-6 sm:w-56 mx-auto max-w-xs">
-        <img src="/blogpost-17-wiring.webp" alt="Group of solar panels of different sizes" class="w-full h-40 object-cover rounded-xl shadow-md" loading="lazy" />
-        <figcaption class="mt-2 text-center text-xs italic text-slate-500">Panels are only one part of the design.</figcaption>
-      </figure>
+     
       <div class="clear-both"></div>
 
       <h2 class="text-[#1E3A5F] font-montserrat font-bold mt-8 mb-2">Cable Engineering: The Silent Killer</h2>
