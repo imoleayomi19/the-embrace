@@ -1,5 +1,5 @@
-import { lazy, Suspense, useEffect } from 'react';
-import { BrowserRouter as Router, Routes, Route, useLocation } from 'react-router-dom';
+import { lazy, Suspense, useEffect, useRef } from 'react';
+import { BrowserRouter as Router, Routes, Route, useLocation, useNavigationType } from 'react-router-dom';
 import { Navbar } from './components/Navbar';
 import { Footer } from './components/Footer';
 import { WhatsAppButton } from './components/WhatsAppButton';
@@ -19,11 +19,19 @@ import { CartProvider } from './context/CartContext';
 // Inner component so we can use useLocation inside Router context
 function AppShell() {
   const { pathname } = useLocation();
+  const navigationType = useNavigationType();
+  const previousPathname = useRef(pathname);
+  const isReturningToShop = pathname === '/shop'
+    && navigationType === 'POP'
+    && /^\/shop\/[^/]+$/.test(previousPathname.current);
 
   useEffect(() => {
     window.history.scrollRestoration = 'manual';
-    window.scrollTo({ top: 0, left: 0, behavior: 'smooth' });
-  }, [pathname]);
+    if (!isReturningToShop) {
+      window.scrollTo({ top: 0, left: 0, behavior: 'smooth' });
+    }
+    previousPathname.current = pathname;
+  }, [pathname, isReturningToShop]);
 
   return (
     <div className="flex flex-col min-h-screen overflow-x-hidden">
@@ -36,8 +44,8 @@ function AppShell() {
           <Route path="/projects" element={<Projects />} />
           <Route path="/blog" element={<Blog />} />
           <Route path="/blog/:slug" element={<BlogPost />} />
-          <Route path="/shop" element={<Shop />} />
-          <Route path="/shop/:slug" element={<Shop />} />
+          <Route path="/shop" element={<Shop restoreScroll={isReturningToShop} />} />
+          <Route path="/shop/:slug" element={<Shop restoreScroll={false} />} />
           <Route
             path="/solar-calculator"
             element={

@@ -1,11 +1,26 @@
-import { useMemo, useState, useEffect, useRef } from "react";
+import { useMemo, useState, useEffect, useLayoutEffect, useRef } from "react";
 import { ArrowDown, ArrowLeft, Check, ShoppingCart, ChevronLeft, ChevronRight } from "lucide-react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { getShopProduct, shopProducts, type SolarProduct } from "../data/shopProducts";
 import { useCart } from "../context/cartStore";
 
+type ShopRestoreSnapshot = {
+  productId: string;
+  scrollY: number;
+  application: string;
+  brand: string;
+  powerSize: string;
+};
+
+let pendingShopRestore: ShopRestoreSnapshot | null = null;
+
 function formatPrice(value: number) {
   return `${value.toLocaleString("en-NG")}`;
+}
+
+function getProductCardId(product: SolarProduct) {
+  const identifier = product.name.toUpperCase().replace(/[^A-Z0-9]+/g, "-").replace(/^-|-$/g, "");
+  return `product-${identifier}`;
 }
 
 // Hero images - replace these with your actual product flyer images
@@ -307,11 +322,13 @@ function ProductImageSlider({
   images,
   alt,
   href,
+  onNavigate,
   className = "aspect-[3/4]",
 }: {
   images: string[];
   alt: string;
   href?: string; // when set, tapping the image opens the product page
+  onNavigate?: () => void;
   className?: string;
 }) {
   const [index, setIndex] = useState(0);
@@ -354,7 +371,9 @@ function ProductImageSlider({
       event.preventDefault();
       event.stopPropagation();
       swiped.current = false;
+      return;
     }
+    onNavigate?.();
   }
 
   const track = (
@@ -394,7 +413,7 @@ function ProductImageSlider({
       onMouseLeave={() => setPaused(false)}
     >
       {href ? (
-        <Link to={href} onClickCapture={onClickCapture} aria-label={`View ${alt}`} className="block h-full">
+        <Link to={href} state={{ fromShop: true }} onClickCapture={onClickCapture} aria-label={`View ${alt}`} className="block h-full">
           {track}
         </Link>
       ) : (
@@ -420,7 +439,13 @@ function ProductImageSlider({
   );
 }
 
-function ProductCard({ product }: { product: SolarProduct }) {
+function ProductCard({
+  product,
+  onProductClick,
+}: {
+  product: SolarProduct;
+  onProductClick: () => void;
+}) {
   const { addToCart } = useCart();
   const startingPrice = product.configurations.reduce<number | null>((lowest, option) =>
     option.price === null ? lowest : lowest === null ? option.price : Math.min(lowest, option.price), null);
@@ -432,16 +457,16 @@ function ProductCard({ product }: { product: SolarProduct }) {
   ) ?? product.configurations[0];
 
   return (
-    <article className="group flex h-full flex-col overflow-hidden rounded-sm bg-white shadow-sm ring-1 ring-slate-200 transition duration-300 hover:-translate-y-1 hover:shadow-xl">
+    <article id={getProductCardId(product)} className="group flex h-full flex-col overflow-hidden rounded-sm bg-white shadow-sm ring-1 ring-slate-200 transition duration-300 hover:-translate-y-1 hover:shadow-xl">
       <div className="px-4 pb-3 pt-4 text-center">
         <span className="inline-flex rounded-full bg-[#FFF8E1] px-3 py-1 font-montserrat text-[10px] font-bold uppercase tracking-[0.12em] text-[#9A5B12]">
           {product.systemBadge ?? (product.brand.startsWith("DEYE") ? "Deye systems" : `${product.brand} system`)}
         </span>
       </div>
 
-      <ProductImageSlider images={product.images} alt={product.name} href={`/shop/${product.slug}`} />
+      <ProductImageSlider images={product.images} alt={product.name} href={`/shop/${product.slug}`} onNavigate={onProductClick} />
 
-      <Link to={`/shop/${product.slug}`} className="flex flex-1 flex-col items-center px-4 pb-2 pt-4 text-center" aria-label={`View ${product.name}`}>
+      <Link to={`/shop/${product.slug}`} state={{ fromShop: true }} onClick={onProductClick} className="flex flex-1 flex-col items-center px-4 pb-2 pt-4 text-center" aria-label={`View ${product.name}`}>
         <p className="text-xs text-slate-500">{product.powerSize.replace("KW", "kVA")} Hybrid Power Solar System</p>
         <h3 className="mt-2 font-montserrat text-lg font-bold text-slate-900">{product.name}</h3>
         <p className="mt-3 font-montserrat text-base font-bold text-primary">
@@ -455,6 +480,8 @@ function ProductCard({ product }: { product: SolarProduct }) {
       <div className="flex flex-wrap items-center justify-center gap-2 px-4 pb-5 pt-3">
         <Link
           to={`/shop/${product.slug}`}
+          state={{ fromShop: true }}
+          onClick={onProductClick}
           className="inline-flex items-center justify-center rounded-sm border border-secondary px-3 py-2 font-montserrat text-xs font-bold text-secondary transition hover:bg-secondary hover:text-primary"
         >
           View Full Price Chart
@@ -520,10 +547,23 @@ function ProductFilters({
   );
 }
 
-function Catalog() {
-  const [application, setApplication] = useState("All");
-  const [brand, setBrand] = useState("All");
-  const [powerSize, setPowerSize] = useState("All");
+function Catalog({
+  application,
+  brand,
+  powerSize,
+  setApplication,
+  setBrand,
+  setPowerSize,
+  onProductClick,
+}: {
+  application: string;
+  brand: string;
+  powerSize: string;
+  setApplication: (value: string) => void;
+  setBrand: (value: string) => void;
+  setPowerSize: (value: string) => void;
+  onProductClick: (product: SolarProduct) => void;
+}) {
   const visibleProducts = useMemo(
     () => shopProducts.filter((product) =>
       (application === "All" || product.application === application) &&
@@ -562,7 +602,9 @@ function Catalog() {
           />
         </div>
         <div className="mt-8 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {visibleProducts.map((product) => <ProductCard key={product.slug} product={product} />)}
+          {visibleProducts.map((product) => (
+            <ProductCard key={product.slug} product={product} onProductClick={() => onProductClick(product)} />
+          ))}
         </div>
       </section>
     </main>
@@ -570,6 +612,9 @@ function Catalog() {
 }
 
 function ProductDetail({ product }: { product: SolarProduct }) {
+  const navigate = useNavigate();
+  const { state } = useLocation();
+  const cameFromShop = Boolean(state && typeof state === "object" && "fromShop" in state && state.fromShop);
   const [selectedConfiguration, setSelectedConfiguration] = useState<string | null>(product.configurations[0]?.id ?? null);
   const configuration = product.configurations.find((option) => option.id === selectedConfiguration) ?? product.configurations[0];
   const isWithoutSolar = selectedConfiguration === null && product.withoutSolarPrice !== undefined;
@@ -580,9 +625,13 @@ function ProductDetail({ product }: { product: SolarProduct }) {
   return (
     <main className="min-h-screen bg-slate-50 pb-20 pt-24">
       <div className="mx-auto max-w-6xl px-4">
-        <Link to="/shop" className="mt-5 inline-flex items-center gap-2 font-montserrat text-xs font-bold uppercase tracking-[0.16em] text-slate-600 hover:text-secondary">
+        <button
+          type="button"
+          onClick={() => navigate(cameFromShop ? -1 : "/shop")}
+          className="mt-5 inline-flex items-center gap-2 font-montserrat text-xs font-bold uppercase tracking-[0.16em] text-slate-600 hover:text-secondary"
+        >
           <ArrowLeft className="h-4 w-4" /> Back to shop
-        </Link>
+        </button>
 
         {/* Kept for screen readers and search engines, not shown on screen */}
         <h1 className="sr-only">{product.name}</h1>
@@ -687,8 +736,54 @@ function ProductDetail({ product }: { product: SolarProduct }) {
   );
 }
 
-export function Shop() {
+export function Shop({ restoreScroll = false }: { restoreScroll?: boolean }) {
   const { slug } = useParams();
   const product = getShopProduct(slug);
-  return slug && product ? <ProductDetail key={product.slug} product={product} /> : <Catalog />;
+  const [application, setApplication] = useState("All");
+  const [brand, setBrand] = useState("All");
+  const [powerSize, setPowerSize] = useState("All");
+  const [restoreSnapshot, setRestoreSnapshot] = useState<ShopRestoreSnapshot | null>(null);
+
+  useEffect(() => {
+    if (!restoreScroll || !pendingShopRestore) return;
+    const snapshot = pendingShopRestore;
+    pendingShopRestore = null;
+    setApplication(snapshot.application);
+    setBrand(snapshot.brand);
+    setPowerSize(snapshot.powerSize);
+    setRestoreSnapshot(snapshot);
+  }, [restoreScroll]);
+
+  useLayoutEffect(() => {
+    if (!restoreSnapshot) return;
+    const timer = window.setTimeout(() => {
+      window.scrollTo({ top: restoreSnapshot.scrollY, left: 0, behavior: "auto" });
+      setRestoreSnapshot(null);
+    }, 50);
+    return () => window.clearTimeout(timer);
+  }, [restoreSnapshot]);
+
+  const saveProductPosition = (clickedProduct: SolarProduct) => {
+    pendingShopRestore = {
+      productId: getProductCardId(clickedProduct),
+      scrollY: window.scrollY,
+      application,
+      brand,
+      powerSize,
+    };
+  };
+
+  return slug && product
+    ? <ProductDetail key={product.slug} product={product} />
+    : (
+      <Catalog
+        application={application}
+        brand={brand}
+        powerSize={powerSize}
+        setApplication={setApplication}
+        setBrand={setBrand}
+        setPowerSize={setPowerSize}
+        onProductClick={saveProductPosition}
+      />
+    );
 }
