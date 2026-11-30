@@ -42,7 +42,7 @@ const productImages: Record<string, string> = {
   "ivem-4-classic-plus": "/products/ivem-4-classic-plus.webp",
   "ivem-4-smart-lite": "/products/ivem-4-smart-lite.webp",
   "ivem-4-dual-lite": "/products/ivem-4-dual-lite.webp",
-  "ivem-6-classic-plus": "/products/ivem-6-classic-plus.webp",
+  "ivem-6-classic-plus": "/products/ivem-4-classic-plus.webp",
   "ivem-6-smart-plus": "/products/ivem-6-smart-plus.webp",
   "ivem-6-smart-pro": "/products/ivem-6-smart-pro.webp",
   "ivem-6-smart-force": "/products/ivem-6-smart-force.webp",
