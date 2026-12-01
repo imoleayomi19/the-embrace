@@ -8,8 +8,10 @@ import {
   MessageCircle,
   Sparkles,
 } from "lucide-react";
+import { Link } from "react-router-dom";
 import { useCart } from "../context/cartStore";
 import calculatorConfig from "../data/solarCalculatorConfig.json";
+import { shopProducts, type SolarConfiguration, type SolarProduct } from "../data/shopProducts";
 
 // Type definitions
 type PowerUnit = "W" | "HP" | "BTU/h";
@@ -231,6 +233,74 @@ const INVERTER_SAFETY_FACTOR = 1.25;
 const INVERTER_EFFICIENCY = 0.8;
 const INVERTER_POWER_FACTOR = 0.8;
 
+type PackageOption = {
+  product: SolarProduct;
+  configuration: SolarConfiguration;
+  price: number;
+  inverterCapacityKva: number;
+  solarCapacityKw: number;
+  batteryCapacityAh: number;
+};
+
+function getStorageCapacityAh(storage: string): number {
+  const capacityPattern = /(?:(\d+(?:\.\d+)?)\s*[x×]\s*)?(\d+(?:\.\d+)?)\s*(Ah|kWh)/gi;
+  let capacityAh = 0;
+  let match: RegExpExecArray | null;
+
+  while ((match = capacityPattern.exec(storage)) !== null) {
+    const quantity = Number(match[1] || 1);
+    const capacity = Number(match[2]);
+    capacityAh += quantity * (match[3].toLowerCase() === "ah" ? capacity : (capacity * 1000) / 48);
+  }
+
+  return capacityAh;
+}
+
+function recommendPackage(
+  requiredInverterKva: number,
+  requiredSolarKw: number,
+  requiredBatteryAh: number
+): PackageOption | undefined {
+  const options = shopProducts.flatMap((product) =>
+    product.configurations.flatMap((configuration) => {
+      if (typeof configuration.price !== "number") return [];
+
+      return [{
+        product,
+        configuration,
+        price: configuration.price,
+        inverterCapacityKva: Number.parseFloat(product.powerSize) || 0,
+        solarCapacityKw: Number.parseFloat(configuration.solar) || 0,
+        batteryCapacityAh: getStorageCapacityAh(configuration.storage || configuration.battery),
+      }];
+    })
+  );
+  const meetsRequirements = (option: PackageOption) =>
+    option.inverterCapacityKva >= requiredInverterKva &&
+    option.solarCapacityKw >= requiredSolarKw &&
+    option.batteryCapacityAh >= requiredBatteryAh;
+  const suitableOptions = options.filter(meetsRequirements);
+
+  if (suitableOptions.length > 0) {
+    return suitableOptions.sort((a, b) => a.price - b.price)[0];
+  }
+
+  const shortfallCount = (option: PackageOption) =>
+    Number(option.inverterCapacityKva < requiredInverterKva) +
+    Number(option.solarCapacityKw < requiredSolarKw) +
+    Number(option.batteryCapacityAh < requiredBatteryAh);
+  const shortfallRatio = (option: PackageOption) =>
+    Math.max(0, requiredInverterKva / Math.max(option.inverterCapacityKva, 1) - 1) +
+    Math.max(0, requiredSolarKw / Math.max(option.solarCapacityKw, 0.1) - 1) +
+    Math.max(0, requiredBatteryAh / Math.max(option.batteryCapacityAh, 1) - 1);
+
+  return options.sort((a, b) =>
+    shortfallCount(a) - shortfallCount(b) ||
+    shortfallRatio(a) - shortfallRatio(b) ||
+    a.price - b.price
+  )[0];
+}
+
 function powerToWatts(value: number, unit: PowerUnit): number {
   return value * WATTS_PER_UNIT[unit];
 }
@@ -272,11 +342,6 @@ export function SolarCalculator() {
     const requiredInverterKva =
       (runningWatts * INVERTER_SAFETY_FACTOR) /
       (INVERTER_EFFICIENCY * INVERTER_POWER_FACTOR * 1000);
-    const requiredInverterKw = requiredInverterKva * INVERTER_POWER_FACTOR;
-    const requiredInverterWatts = requiredInverterKw * 1000;
-    const inverter =
-      calculatorConfig.inverters.find((item) => item.watts >= requiredInverterWatts) ||
-      calculatorConfig.inverters[calculatorConfig.inverters.length - 1];
 
     // Battery sizing: (Daily Energy * 1.2) / 48V
     const requiredAmpHours = (dailyEnergyWh * 1.2) / (calculatorConfig.batteryVoltage || 48);
@@ -286,18 +351,13 @@ export function SolarCalculator() {
 
     // Solar panels: Daily Energy / 5 sun hours
     const requiredPanelWatts = dailyEnergyWh / (calculatorConfig.sunHoursPerDay || 5);
-    const bestPanel = calculatorConfig.panels[calculatorConfig.panels.length - 2] || calculatorConfig.panels[0];
-    const rawCount = Math.max(2, Math.ceil(requiredPanelWatts / bestPanel.watts));
-    const panelCount = rawCount % 2 === 0 ? rawCount : rawCount + 1; // even count for strings
-    const panels = {
-      name: `${panelCount}x Solar Panel ${bestPanel.watts}W Mono`,
-      watts: bestPanel.watts,
-      quantity: panelCount,
-      price: bestPanel.price * panelCount,
-    };
 
-    const completeSystemCost =
-      (inverter?.price || 0) + (battery?.price || 0) + (panels?.price || 0);
+    const recommendedPackage = recommendPackage(
+      requiredInverterKva,
+      requiredPanelWatts / 1000,
+      requiredAmpHours
+    );
+    const completeSystemCost = recommendedPackage?.configuration.price ?? 0;
 
     // Fuel generator comparison
     const monthlyFuelSavings =
@@ -313,7 +373,10 @@ export function SolarCalculator() {
       monthlyFuelSavings > 0 ? completeSystemCost / monthlyFuelSavings : null;
 
     // Estimated backup time (hours)
-    const batteryCapacityWh = (battery?.ampHours || 100) * 48 * 0.85; // 85% depth of discharge
+    const batteryCapacityWh =
+      (recommendedPackage?.batteryCapacityAh ?? battery?.ampHours ?? 100) *
+      (calculatorConfig.batteryVoltage || 48) *
+      0.85; // 85% depth of discharge
     const calculatedBackupHours = runningWatts > 0 ? batteryCapacityWh / runningWatts : 4;
     const finalBackupHours = Math.max(
       1,
@@ -323,11 +386,14 @@ export function SolarCalculator() {
     return {
       runningWatts,
       requiredInverterKva,
-      requiredInverterKw,
       dailyEnergyWh,
-      inverter,
       battery,
-      panels,
+      recommendedPackage,
+      packageMeetsSizing: recommendedPackage
+        ? recommendedPackage.inverterCapacityKva >= requiredInverterKva &&
+          recommendedPackage.solarCapacityKw >= requiredPanelWatts / 1000 &&
+          recommendedPackage.batteryCapacityAh >= requiredAmpHours
+        : false,
       completeSystemCost,
       monthlyFuelSavings,
       paybackMonths,
@@ -445,30 +511,15 @@ export function SolarCalculator() {
 
   // Add to cart
   function handleAddToCart() {
-    if (totals.inverter) {
-      addToCart({
-        id: `inv-${totals.inverter.name}`,
-        productName: totals.inverter.name,
-        configurationName: "Solar Load Calculator Recommendation",
-        price: totals.inverter.price,
-      });
-    }
-    if (totals.battery) {
-      addToCart({
-        id: `bat-${totals.battery.name}`,
-        productName: totals.battery.name,
-        configurationName: "Solar Load Calculator Recommendation",
-        price: totals.battery.price,
-      });
-    }
-    if (totals.panels) {
-      addToCart({
-        id: `pan-${totals.panels.watts}-${totals.panels.quantity}`,
-        productName: totals.panels.name,
-        configurationName: "Solar Load Calculator Recommendation",
-        price: totals.panels.price,
-      });
-    }
+    const recommendation = totals.recommendedPackage;
+    if (!recommendation) return;
+
+    addToCart({
+      id: `${recommendation.product.slug}:${recommendation.configuration.id}`,
+      productName: recommendation.product.name,
+      configurationName: recommendation.configuration.solar,
+      price: recommendation.configuration.price,
+    });
 
     setCartSuccess(true);
     setTimeout(() => setCartSuccess(false), 3500);
@@ -480,12 +531,17 @@ export function SolarCalculator() {
     `📊 Load Summary:\n` +
     `• Peak Load: ${totals.runningWatts.toLocaleString()} W\n` +
     `• Daily Energy: ${totals.dailyEnergyWh.toLocaleString()} Wh\n\n` +
-    `⚡ Recommended System:\n` +
-    `• Inverter: ${totals.inverter?.name}\n` +
-    `• Calculated inverter capacity: ${totals.requiredInverterKva.toFixed(2)} kVA (~${totals.requiredInverterKw.toFixed(2)} kW)\n` +
-    `• Battery Storage: ${totals.battery?.name}\n` +
-    `• Solar Panels: ${totals.panels?.name}\n` +
-    `• Estimated System Cost: ${formatCurrency(totals.completeSystemCost)}\n\n` +
+    `⚡ Recommended Complete Solar Package:\n` +
+    (totals.recommendedPackage
+      ? `• Package: ${totals.recommendedPackage.product.name}\n` +
+        `• Solar configuration: ${totals.recommendedPackage.configuration.solar}\n` +
+        `• Battery storage: ${totals.recommendedPackage.configuration.battery}\n` +
+        `• Solar panels: ${totals.recommendedPackage.configuration.panels || totals.recommendedPackage.configuration.solar}\n` +
+        `• Package price: ${formatCurrency(totals.completeSystemCost)}\n` +
+        `• Calculated inverter capacity needed: ${totals.requiredInverterKva.toFixed(2)} kVA\n` +
+        `${totals.packageMeetsSizing ? "" : "This is the closest listed package; please confirm sizing with an engineer.\n"}`
+      : "• No complete package is currently available in the shop catalog.\n") +
+    `\n` +
     `I would like to speak with an engineer to order this system.`
   );
   const whatsappUrl = `https://wa.me/2347061451583?text=${whatsappText}`;
@@ -988,87 +1044,75 @@ export function SolarCalculator() {
                   {/* Recommended System Configuration Header */}
                   <div className="pt-2">
                     <h3 className="normal-case font-montserrat font-extrabold italic text-lg sm:text-xl text-slate-900 mb-3.5">
-                      Recommended System Configuration
+                      Recommended Complete Solar Package
                     </h3>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 sm:gap-4 font-poppins">
-                      {/* 1. Inverter */}
-                      <div className="bg-slate-50/80 border border-slate-200 rounded-xl p-4 flex flex-col justify-between shadow-sm">
-                        <div>
-                          <span className="font-montserrat font-bold text-slate-900 text-sm block">
-                            1. Inverter
-                          </span>
-                          <p className="font-poppins italic text-xs text-slate-700 font-medium mt-1">
-                            {(totals.inverter?.watts ?? 0) < totals.requiredInverterKw * 1000 &&
-                              "Largest listed: "}
-                            {totals.inverter?.name || "5 kW Hybrid Inverter"}
-                          </p>
-                          <p className="font-poppins text-[11px] text-slate-600 mt-2">
-                            Required size: {totals.requiredInverterKva.toFixed(2)} kVA
-                            {" "}({totals.requiredInverterKw.toFixed(2)} kW at 0.8 PF)
-                          </p>
-                          <p className="font-poppins text-[10px] leading-relaxed text-slate-500 mt-1">
-                            Uses a 1.25 safety factor and 80% inverter efficiency.
-                          </p>
-                          {(totals.inverter?.watts ?? 0) < totals.requiredInverterKw * 1000 && (
-                            <p className="font-poppins text-[10px] leading-relaxed text-red-600 mt-1">
-                              The required size is above the largest inverter listed. Please request
-                              a custom recommendation.
-                            </p>
-                          )}
-                          {(totals.inverter?.watts ?? 0) >= totals.requiredInverterKw * 1000 && (
-                            <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 mt-2">
-                              <Check className="w-3 h-3" /> In Stock
+                    {totals.recommendedPackage ? (
+                      <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-4 shadow-sm sm:p-5">
+                        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                          <div>
+                            <span className="font-montserrat text-xs font-bold uppercase tracking-wide text-primary">
+                              {totals.recommendedPackage.product.name}
                             </span>
-                          )}
+                            <p className="mt-1 font-poppins text-sm text-slate-700">
+                              {totals.recommendedPackage.product.tagline}
+                            </p>
+                          </div>
+                          <span className="inline-flex w-fit shrink-0 items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-1 font-poppins text-[11px] font-semibold text-emerald-700">
+                            <Check className="h-3 w-3" /> Complete package
+                          </span>
                         </div>
-                        <div className="mt-4 pt-3 border-t border-slate-200 font-montserrat font-bold text-sm text-alternativeR">
-                          {formatCurrency(totals.inverter?.price || 1250000)}
-                        </div>
-                      </div>
 
-                      {/* 2. Battery Storage */}
-                      <div className="bg-slate-50/80 border border-slate-200 rounded-xl p-4 flex flex-col justify-between shadow-sm">
-                        <div>
-                          <span className="font-montserrat font-bold text-slate-900 text-sm block">
-                            2. Battery Storage
-                          </span>
-                          <p className="font-poppins italic text-xs text-slate-700 font-medium mt-1">
-                            {totals.battery?.name || "48 V 200 Ah Battery Storage"}
-                          </p>
-                          <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 mt-2">
-                            <Check className="w-3 h-3" /> In Stock
-                          </span>
+                        <div className="mt-4 grid grid-cols-1 gap-3 border-t border-slate-200 pt-4 text-xs sm:grid-cols-3">
+                          <div>
+                            <span className="block font-montserrat font-bold text-slate-800">Hybrid inverter</span>
+                            <span className="mt-1 block font-poppins text-slate-600">
+                              {totals.recommendedPackage.product.powerSize.replace("KW", "kVA")}
+                            </span>
+                          </div>
+                          <div>
+                            <span className="block font-montserrat font-bold text-slate-800">Battery storage</span>
+                            <span className="mt-1 block font-poppins text-slate-600">
+                              {totals.recommendedPackage.configuration.battery}
+                            </span>
+                          </div>
+                          <div>
+                            <span className="block font-montserrat font-bold text-slate-800">Solar panels</span>
+                            <span className="mt-1 block font-poppins text-slate-600">
+                              {totals.recommendedPackage.configuration.panels
+                                ? `${totals.recommendedPackage.configuration.panels} ${totals.recommendedPackage.configuration.panelBrand ?? ""}`.trim()
+                                : totals.recommendedPackage.configuration.solar}
+                            </span>
+                          </div>
                         </div>
-                        <div className="mt-4 pt-3 border-t border-slate-200 font-montserrat font-bold text-sm text-alternativeR">
-                          {formatCurrency(totals.battery?.price || 1850000)}
-                        </div>
-                      </div>
 
-                      {/* 3. Solar Panels */}
-                      <div className="bg-slate-50/80 border border-slate-200 rounded-xl p-4 flex flex-col justify-between shadow-sm">
-                        <div>
-                          <span className="font-montserrat font-bold text-slate-900 text-sm block">
-                            3. Solar Panels
-                          </span>
-                          <p className="font-poppins italic text-xs text-slate-700 font-medium mt-1">
-                            {totals.panels?.name || "6x Solar Panel 550W Mono"}
+                        <p className="mt-3 font-poppins text-[11px] leading-relaxed text-slate-500">
+                          Complete system with mounting accessories, protection, cabling, earthing kit, and professional installation.
+                        </p>
+                        {!totals.packageMeetsSizing && (
+                          <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 font-poppins text-[11px] leading-relaxed text-amber-800">
+                            This is the closest complete package in our shop to your calculated requirements. Please confirm sizing with an engineer before ordering.
                           </p>
-                          <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 mt-2">
-                            <Check className="w-3 h-3" /> In Stock
-                          </span>
-                        </div>
-                        <div className="mt-4 pt-3 border-t border-slate-200 font-montserrat font-bold text-sm text-alternativeR">
-                          {formatCurrency(totals.panels?.price || 870000)}
-                        </div>
+                        )}
+                        <Link
+                          to={`/shop/${totals.recommendedPackage.product.slug}`}
+                          state={{ configurationId: totals.recommendedPackage.configuration.id }}
+                          className="mt-3 inline-flex font-montserrat text-xs font-bold text-primary underline decoration-secondary underline-offset-4 hover:text-secondary"
+                        >
+                          View package details
+                        </Link>
                       </div>
-                    </div>
+                    ) : (
+                      <p className="rounded-xl border border-amber-200 bg-amber-50 p-4 font-poppins text-sm text-amber-800">
+                        No complete package is currently available in the shop catalog. Please contact our team for a recommendation.
+                      </p>
+                    )}
                   </div>
 
-                  {/* Dark Banner: Estimated System Cost */}
+                  {/* Dark Banner: Complete Package Price */}
                   <div className="bg-slate-800 text-white rounded-xl p-5 text-center shadow-md">
                     <span className="font-poppins italic text-xs text-slate-300 block">
-                      Estimated System Cost (Available Items Only)
+                      Complete Package Price
                     </span>
                     <span className="font-montserrat font-extrabold text-2xl sm:text-3xl text-white tracking-wide block mt-1">
                       {formatCurrency(totals.completeSystemCost)}
@@ -1105,15 +1149,16 @@ export function SolarCalculator() {
                     </p>
                   </div>
 
-                  {/* Action Buttons: Add Available Items to Cart & Chat via WhatsApp */}
+                  {/* Action Buttons: Add Complete Package to Cart & Chat via WhatsApp */}
                   <div className="space-y-3 pt-2">
                     <button
                       type="button"
                       onClick={handleAddToCart}
+                      disabled={!totals.recommendedPackage}
                       className="w-full py-3.5 px-6 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-montserrat font-bold text-sm sm:text-base tracking-wide flex items-center justify-center gap-2.5 shadow-md hover:shadow-lg transition-all active:scale-[0.99]"
                     >
                       <ShoppingCart className="w-5 h-5" />
-                      Add Available Items to Cart
+                      Add Complete Package to Cart
                     </button>
 
                     <a
@@ -1137,7 +1182,7 @@ export function SolarCalculator() {
                         className="p-3 bg-emerald-100 border border-emerald-300 rounded-xl text-center text-emerald-800 text-xs sm:text-sm font-semibold flex items-center justify-center gap-2"
                       >
                         <Check className="w-4 h-4 text-emerald-600" />
-                        Recommended items added to your cart! You can view them in the cart drawer.
+                        Complete package added to your cart! You can view it in the cart drawer.
                       </motion.div>
                     )}
                   </AnimatePresence>

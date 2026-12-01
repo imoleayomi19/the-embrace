@@ -615,7 +615,16 @@ function ProductDetail({ product }: { product: SolarProduct }) {
   const navigate = useNavigate();
   const { state } = useLocation();
   const cameFromShop = Boolean(state && typeof state === "object" && "fromShop" in state && state.fromShop);
-  const [selectedConfiguration, setSelectedConfiguration] = useState<string | null>(product.configurations[0]?.id ?? null);
+  const requestedConfigurationId =
+    state && typeof state === "object" && "configurationId" in state &&
+      typeof state.configurationId === "string"
+      ? state.configurationId
+      : null;
+  const [selectedConfiguration, setSelectedConfiguration] = useState<string | null>(() =>
+    product.configurations.some((option) => option.id === requestedConfigurationId)
+      ? requestedConfigurationId
+      : product.configurations[0]?.id ?? null
+  );
   const configuration = product.configurations.find((option) => option.id === selectedConfiguration) ?? product.configurations[0];
   const isWithoutSolar = selectedConfiguration === null && product.withoutSolarPrice !== undefined;
   const selectedPrice = isWithoutSolar ? product.withoutSolarPrice ?? product.price : configuration?.price ?? product.price;
