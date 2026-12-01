@@ -13,14 +13,178 @@ export type BlogPost = {
   content: string;
 };
 
-export const blogPosts: BlogPost[] = [// Paste these two entries at the TOP of the blogPosts array (above id: 17).
-  // Rename the image paths to match the files you upload to /public.
+export const blogPosts: BlogPost[] = [
+  {
+    id: 21,
+    slug: "7-reasons-to-choose-lithium-batteries-solar-nigeria",
+    title: "7 Reasons to Choose a Lithium Battery for Your Solar System in Nigeria",
+    seoTitle: "7 Reasons to Choose Lithium Batteries for Solar in Nigeria",
+    date: "November 30, 2026",
+    image: "/lithium-battery-solar.webp",
+    imageAlt: "Rack-mounted lithium solar battery installed beside a hybrid inverter in a Nigerian home.",
+    keywords: "lithium battery Nigeria, lithium vs tubular battery, LiFePO4 solar battery, solar battery lifespan Nigeria, best battery for solar inverter, lithium battery Lagos",
+    description: "Lithium costs more upfront, so is it worth it? Here are 7 practical reasons Nigerian homes and businesses are choosing lithium batteries for solar, and when tubular still makes sense.",
+    metaDescription: "Lithium or tubular battery for solar in Nigeria? Learn 7 reasons to choose lithium: longer life, deeper usable capacity, faster charging, low maintenance and better long-term value.",
+    content: `
+      <p>The battery is usually the most expensive part of a solar system, and the part most likely to disappoint if you choose wrongly. In Nigeria the choice is mainly between traditional <strong>tubular (lead-acid)</strong> batteries and <strong>lithium</strong> batteries.</p>
+      <p>Lithium costs more on the invoice, so is it worth it? Here are <strong>7 reasons</strong> more homes and businesses are choosing lithium, and an honest look at when tubular still makes sense.</p>
+
+      <h2 class="text-[#1E3A5F] font-montserrat font-bold mt-8 mb-2">1. It Lasts Much Longer</h2>
+      <p class="text-slate-600 font-medium italic -mt-1 mb-4">Lifespan is where lithium earns back its price.</p>
+      <p>Every battery can only be charged and discharged a certain number of times. Good lithium batteries are typically rated for several thousand cycles, while tubular batteries are rated for far fewer. In daily solar use, that can mean many years of lithium service against a replacement in two to four years for tubular. Always check the cycle rating and warranty of the exact model.</p>
+
+      <h2 class="text-[#1E3A5F] font-montserrat font-bold mt-8 mb-2">2. You Can Use More of What You Pay For</h2>
+      <p class="text-slate-600 font-medium italic -mt-1 mb-4">Rated capacity is not the same as usable capacity.</p>
+      <p>To protect their lifespan, tubular batteries are usually discharged only to about half. Lithium batteries can safely give out most of their stored energy. So a lithium battery of the same rated size will often carry you through more of the night.</p>
+
+      <h2 class="text-[#1E3A5F] font-montserrat font-bold mt-8 mb-2">3. It Needs Almost No Maintenance</h2>
+      <p class="text-slate-600 font-medium italic -mt-1 mb-4">Install it, set it, monitor it.</p>
+      <p>Lithium batteries are sealed. There is no topping up of fluid and little routine care beyond periodic inspection. A built-in battery management system (BMS) watches voltage, current and temperature and protects the cells.</p>
+
+      <h2 class="text-[#1E3A5F] font-montserrat font-bold mt-8 mb-2">4. It Charges Faster</h2>
+      <p class="text-slate-600 font-medium italic -mt-1 mb-4">Important when NEPA gives you only a few hours.</p>
+      <p>Lithium accepts charge quickly and steadily. After a cloudy day or a long outage, it recovers faster from solar or grid. Lead-acid batteries slow down as they fill, which can leave them partly charged for days if sunlight is limited.</p>
+
+      <h2 class="text-[#1E3A5F] font-montserrat font-bold mt-8 mb-2">5. Less Energy Is Wasted</h2>
+      <p class="text-slate-600 font-medium italic -mt-1 mb-4">More of your solar power reaches your appliances.</p>
+      <p>Some energy is always lost when a battery is charged and discharged. Lithium typically loses much less than lead-acid. Over a year, that means you need fewer panels to deliver the same usable energy.</p>
+
+      <h2 class="text-[#1E3A5F] font-montserrat font-bold mt-8 mb-2">6. It Handles Heavy Loads Better</h2>
+      <p class="text-slate-600 font-medium italic -mt-1 mb-4">Air conditioners, pumps and freezers demand a lot at once.</p>
+      <p>Lithium batteries can deliver high current without their voltage sagging as much as lead-acid. This helps inverters run motor loads more smoothly, as long as the inverter and battery are properly matched and sized.</p>
+
+      <h2 class="text-[#1E3A5F] font-montserrat font-bold mt-8 mb-2">7. It Is Lighter and Smaller</h2>
+      <p class="text-slate-600 font-medium italic -mt-1 mb-4">Easier installation and less space used.</p>
+      <p>For the same usable energy, a lithium battery is much lighter and more compact. It can be wall-mounted or rack-mounted, which suits flats and tight utility rooms, and makes handling and installation easier.</p>
+
+      <h2 class="text-[#1E3A5F] font-montserrat font-bold mt-8 mb-4">Lithium vs Tubular at a Glance</h2>
+      <div class="my-6 overflow-x-auto rounded-xl border border-slate-200 shadow-sm">
+        <table class="min-w-full border-collapse text-left text-sm sm:text-base">
+          <thead class="bg-[#063b75] text-white">
+            <tr><th class="px-4 py-3 font-semibold">Feature</th><th class="px-4 py-3 font-semibold">Lithium</th><th class="px-4 py-3 font-semibold">Tubular (lead-acid)</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-200 bg-white">
+            <tr><td class="px-4 py-3 font-semibold text-[#063b75]">Upfront price</td><td class="px-4 py-3">Higher</td><td class="px-4 py-3">Lower</td></tr>
+            <tr><td class="px-4 py-3 font-semibold text-[#063b75]">Lifespan</td><td class="px-4 py-3">Typically many years</td><td class="px-4 py-3">Typically a few years</td></tr>
+            <tr><td class="px-4 py-3 font-semibold text-[#063b75]">Usable capacity</td><td class="px-4 py-3">High</td><td class="px-4 py-3">Limited</td></tr>
+            <tr><td class="px-4 py-3 font-semibold text-[#063b75]">Maintenance</td><td class="px-4 py-3">Very little</td><td class="px-4 py-3">Regular checks</td></tr>
+            <tr><td class="px-4 py-3 font-semibold text-[#063b75]">Weight and size</td><td class="px-4 py-3">Light and compact</td><td class="px-4 py-3">Heavy and bulky</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2 class="text-[#1E3A5F] font-montserrat font-bold mt-8 mb-4">When Tubular Still Makes Sense</h2>
+      <p>Lithium is not automatically right for everyone. Tubular can be a sensible choice if your budget is tight, you only need backup for a few hours, or you plan to upgrade later. Just compare the cost over the whole life of the system, not only the price on the day. A cheaper battery replaced twice can cost more than lithium bought once.</p>
+
+      <h2 class="text-[#1E3A5F] font-montserrat font-bold mt-8 mb-4">Buy Lithium Carefully</h2>
+      <ul>
+        <li><strong>Match the battery to the inverter.</strong> Voltage, communication and charge settings must be compatible.</li>
+        <li><strong>Check the warranty</strong> in writing, including cycle life and who services it locally.</li>
+        <li><strong>Avoid unbranded or unusually cheap packs.</strong> A poor BMS can make a lithium battery unsafe.</li>
+        <li><strong>Install it properly</strong> with the right breakers, cabling and ventilation.</li>
+      </ul>
+      <p>Already running batteries? Read the <a href="/blog/6-warning-signs-your-solar-battery-is-about-to-fail" class="font-bold text-[#EA6936] hover:underline">6 warning signs your solar battery is about to fail</a>, or see how a lithium bank is used in our <a href="/blog/ivem-8-smart-boost-hybrid-solar-system-nigeria" class="font-bold text-[#EA6936] hover:underline">IVEM-8 SMART BOOST system</a>.</p>
+
+      <h2 class="text-[#1E3A5F] font-montserrat font-bold mt-10 mb-3">Final Word:</h2>
+      <p>Lithium usually costs more on day one and less over the years, with better usable power, less maintenance and faster recovery. The right choice depends on your load, hours of use and budget.</p>
+
+      <div class="my-8 rounded-2xl border border-slate-200 bg-slate-50 p-6 md:p-8 shadow-sm">
+        <h3 class="text-[#1E3A5F] font-montserrat font-bold text-xl mb-3">Not Sure Which Battery Suits You?</h3>
+        <p class="mb-5 text-slate-700">Send us your appliance list and we will recommend the right battery size and type for your home or business.</p>
+        <div class="flex flex-wrap gap-3">
+          <a href="/contact" class="inline-flex items-center justify-center rounded-xl bg-[#EA6936] px-6 py-3.5 text-base font-bold text-white shadow-md transition-all hover:opacity-90 hover:shadow-lg">Contact Us</a>
+          <a href="https://wa.me/2347061451583?text=Hello%20Embrace%20Technologies%2C%20I%20would%20like%20advice%20on%20a%20lithium%20battery%20for%20my%20solar%20system." target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center rounded-xl bg-[#25D366] px-6 py-3.5 text-base font-bold text-white shadow-md transition-all hover:bg-[#20ba59] hover:shadow-lg">Chat on WhatsApp</a>
+        </div>
+      </div>
+    `
+  },
+  {
+    id: 20,
+    slug: "solar-prices-going-up-secure-2026-rates-nigeria",
+    title: "Solar Prices Are Going Up: Last Chance To Secure 2026 Rates?",
+    seoTitle: "Solar Prices in Nigeria: Secure 2026 Rates Before 2027",
+    date: "November 23, 2026",
+    image: "/solar-prices-2026.webp",
+    imageAlt: "Solar panels, inverter and lithium battery with a naira price tag, showing rising solar prices in Nigeria.",
+    keywords: "solar prices Nigeria, solar panel price increase Nigeria, inverter price Nigeria 2026, lithium battery price Nigeria, solar quote Lagos, naira dollar solar cost",
+    description: "Solar panel, inverter and battery prices in Nigeria can move quickly. Here is why, what may cost more in 2027, and how to lock a fair price safely.",
+    metaDescription: "Are solar prices going up in Nigeria? Learn what drives solar costs, what may cost more in 2027, and how to lock a fair quote safely before the year ends.",
+    content: `
+      <p>Solar panel and inverter prices in Nigeria have not stood still. If you planned to install solar this year, now may be the time to decide, before the new year brings new price lists.</p>
+      <div class="my-6 rounded-xl border-l-4 border-[#063b75] bg-blue-50/60 p-4">
+        <p class="m-0 font-semibold text-[#063b75]">If you have been planning to go solar, this could be your last chance to buy at 2026 rates.</p>
+      </div>
+      <p>Nobody can promise exactly where prices will go. But we can explain what moves them, so you can decide with facts instead of pressure.</p>
+
+      <h2 class="text-[#1E3A5F] font-montserrat font-bold mt-8 mb-2">Why Solar Prices Go Up: 3 Reasons</h2>
+      <p class="text-slate-600 font-medium italic -mt-1 mb-4">Most of what you pay for is not made in Nigeria.</p>
+
+      <h3 class="text-[#1E3A5F] font-montserrat font-bold mt-6 mb-3">1. The Naira and Dollar Rate</h3>
+      <p>Most solar panels, inverters and batteries are imported and priced in dollars. When the naira weakens against the dollar, the same equipment costs more naira at the shop, even if the price abroad has not changed. This is why global price drops do not always reach Nigerian buyers.</p>
+
+      <h3 class="text-[#1E3A5F] font-montserrat font-bold mt-6 mb-3">2. Shipping Costs and Import Duty</h3>
+      <p>Freight, port charges and import duty are added before the equipment reaches a warehouse in Lagos. When any of these increase, sellers pass the increase on to the customer.</p>
+
+      <h3 class="text-[#1E3A5F] font-montserrat font-bold mt-6 mb-3">3. High Demand in the Dry and Hot Season</h3>
+      <p>When the weather is hot and outages are heavy, more people rush to buy at the same time. Stock moves faster, and some sellers raise prices because they know buyers are in a hurry.</p>
+
+      <h2 class="text-[#1E3A5F] font-montserrat font-bold mt-8 mb-2">What May Cost More in 2027</h2>
+      <p class="text-slate-600 font-medium italic -mt-1 mb-4">Every part of the system is affected, in different ways.</p>
+      <div class="my-6 overflow-x-auto rounded-xl border border-slate-200 shadow-sm">
+        <table class="min-w-full border-collapse text-left text-sm sm:text-base">
+          <thead class="bg-[#063b75] text-white">
+            <tr><th class="px-4 py-3 font-semibold">Item</th><th class="px-4 py-3 font-semibold">Why it can rise</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-200 bg-white">
+            <tr><td class="px-4 py-3 font-semibold text-[#063b75]">Solar panels</td><td class="px-4 py-3">Imported and priced in dollars, so they follow the exchange rate.</td></tr>
+            <tr><td class="px-4 py-3 font-semibold text-[#063b75]">Inverters</td><td class="px-4 py-3">Imported electronics, affected by freight, duty and exchange rate.</td></tr>
+            <tr><td class="px-4 py-3 font-semibold text-[#063b75]">Batteries, especially lithium</td><td class="px-4 py-3">The biggest single cost in most systems. Even a small percentage increase is a large naira amount.</td></tr>
+            <tr><td class="px-4 py-3 font-semibold text-[#063b75]">Installation</td><td class="px-4 py-3">Cables, breakers, protection devices and labour costs all move with inflation.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>These are risks, not guarantees. Prices can also hold steady or fall when global equipment costs drop and the naira is stable. That is why you should compare quotes carefully and not panic-buy.</p>
+
+      <h2 class="text-[#1E3A5F] font-montserrat font-bold mt-8 mb-2">What To Do Now</h2>
+      <p class="text-slate-600 font-medium italic -mt-1 mb-4">Three simple steps protect both your money and your price.</p>
+
+      <h3 class="text-[#1E3A5F] font-montserrat font-bold mt-6 mb-3">1. Get a Quote in Writing</h3>
+      <p>A price on a phone call can change next week. Ask for a written quote that lists every item, the brand and model, the quantity, installation, and how long the price stays valid.</p>
+
+      <h3 class="text-[#1E3A5F] font-montserrat font-bold mt-6 mb-3">2. Pay a Deposit to Lock the Price, Not the Full Amount</h3>
+      <p>A deposit can secure your price while the equipment is ordered or prepared. Do not pay the full amount upfront, and never send money to an unknown account. Confirm that the account name matches the registered company and keep your payment receipt.</p>
+
+      <h3 class="text-[#1E3A5F] font-montserrat font-bold mt-6 mb-3">3. Ask for the Warranty and Installation Date</h3>
+      <p>Get the warranty terms for the panels, inverter, battery and installation in writing, along with a firm installation date. A low price without these is not a real saving.</p>
+
+      <div class="my-8 rounded-r-xl border-l-4 border-[#EA6936] bg-slate-50 p-6 shadow-sm">
+        <p class="m-0 text-base md:text-lg text-slate-800 font-medium">
+          <strong>Beware of "too good to be true" offers.</strong> A price far below everyone else usually means cheaper cables, no protection devices or fake equipment. Read <a href="/blog/5-red-flags-solar-installer-installation-mistakes-nigeria" class="font-bold text-[#EA6936] hover:underline">5 red flags to check in your installer</a> before you pay.
+        </p>
+      </div>
+
+      <h2 class="text-[#1E3A5F] font-montserrat font-bold mt-8 mb-2">Before You Buy: Size Your System Right</h2>
+      <p>Locking a price only helps if the system fits your needs. A system that is too small leaves you in the dark, and one that is too big wastes money. Our guides on <a href="/blog/what-size-solar-system-should-i-choose-nigeria" class="font-bold text-[#EA6936] hover:underline">what size of solar system to choose</a> and <a href="/blog/key-factors-choosing-solar-company-nigeria" class="font-bold text-[#EA6936] hover:underline">choosing a solar company</a> will help you ask the right questions.</p>
+
+      <h2 class="text-[#1E3A5F] font-montserrat font-bold mt-10 mb-3">Final Word:</h2>
+      <p>Prices depend on the exchange rate, shipping, duty and demand, and none of these are in your control. What you can control is acting with a written quote, a safe deposit and clear warranty terms.</p>
+
+      <div class="my-8 rounded-2xl border border-slate-200 bg-slate-50 p-6 md:p-8 shadow-sm">
+        <h3 class="text-[#1E3A5F] font-montserrat font-bold text-xl mb-3">Want Us To Check the Current Price for Your House?</h3>
+        <p class="mb-5 text-slate-700">Send us your load: fridge, AC, TV, fan and any other appliances. We will give you a free quote.</p>
+        <div class="flex flex-wrap gap-3">
+          <a href="/contact" class="inline-flex items-center justify-center rounded-xl bg-[#EA6936] px-6 py-3.5 text-base font-bold text-white shadow-md transition-all hover:opacity-90 hover:shadow-lg">Get a Free Quote</a>
+          <a href="https://wa.me/2347061451583?text=Hello%20Embrace%20Technologies%2C%20here%20is%20my%20load%20list%20(fridge%2C%20AC%2C%20TV%2C%20fan).%20Please%20send%20me%20a%20free%20solar%20quote." target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center rounded-xl bg-[#25D366] px-6 py-3.5 text-base font-bold text-white shadow-md transition-all hover:bg-[#20ba59] hover:shadow-lg">Send My Load on WhatsApp</a>
+        </div>
+      </div>
+    `
+  },
   {
     id: 19,
     slug: "how-to-know-which-solar-system-to-choose-for-home-or-business",
     title: "How Do I Know Which Solar System to Choose for My Home or Business?",
     date: "November 20, 2026",
-    image: "/choose-solar-system.webp",
+    image: "/blogpost-19.webp",
     description: "Hybrid, grid-tied or off-grid? 5kVA or 10kVA? Lithium or tubular? Here is a simple step-by-step way to choose the right solar system for your home or business in Nigeria.",
     metaDescription: "How do you choose the right solar system in Nigeria? Learn how to pick between hybrid, off-grid and grid-tied systems, size your inverter, battery and panels, and avoid costly mistakes.",
     content: `
@@ -121,7 +285,7 @@ export const blogPosts: BlogPost[] = [// Paste these two entries at the TOP of t
     slug: "who-is-making-the-most-efficient-solar-panels-2026-2027",
     title: "Who Is Making the Most Efficient Solar Panels in 2026/2027?",
     date: "November 18, 2026",
-    image: "/efficient-solar-panels.webp",
+    image: "/blogpost-18.webp",
     description: "AIKO and LONGi now sell 25% efficient panels, and perovskite tandems are close behind. Here is who leads in 2026, what is coming in 2027, and what it means for Nigerian roofs.",
     metaDescription: "Who makes the most efficient solar panels in 2026 and 2027? See how AIKO, LONGi, JA Solar and perovskite tandems compare, and what efficiency means for your home or business in Nigeria.",
     content: `
@@ -380,7 +544,7 @@ export const blogPosts: BlogPost[] = [// Paste these two entries at the TOP of t
     title: "If Your Installer Did Any of These 5 Things, Be Worried",
     seoTitle: "5 Solar Installation Red Flags to Check in Nigeria",
     date: "November 9, 2026",
-    image: "/blogpost-17.webp",
+    image: "/blogpost-15.webp",
     imageAlt: "Solar installation red flags: thin cables, missing protection box and messy wiring.",
     keywords: "solar installation mistakes Nigeria, solar installer red flags, solar load calculation, solar cable size, solar protection box, solar system testing, solar installation Lagos",
     description: "Small mistakes in solar installation can cost you millions later. Check these 5 red flags before you pay your installer in full.",
@@ -396,7 +560,7 @@ export const blogPosts: BlogPost[] = [// Paste these two entries at the TOP of t
       <p>They must also calculate your <strong>running watts</strong> versus your <strong>surge watts</strong>. Surge watts is the extra power that appliances like an AC, fridge or pumping machine need for a few seconds to start.</p>
       <p>If they skipped this, your system will probably be too small. And guesswork leads to overload, shutdowns and battery damage.</p>
       <figure class="my-6 mx-auto max-w-md">
-        <img src="/blogpost-17-engineer.webp" alt="Solar engineer using a tablet to complete a load calculation sheet" class="w-full h-48 sm:h-56 object-cover rounded-xl shadow-md" loading="lazy" />
+        <img src="/blogpost-15-engineer.webp" alt="Solar engineer using a tablet to complete a load calculation sheet" class="w-full h-48 sm:h-56 object-cover rounded-xl shadow-md" loading="lazy" />
         <figcaption class="mt-2 text-center text-xs sm:text-sm italic text-slate-500">A proper installer starts with a written load calculation, not a guess.</figcaption>
       </figure>
 
@@ -405,7 +569,7 @@ export const blogPosts: BlogPost[] = [// Paste these two entries at the TOP of t
       <p>Thin cables cannot carry the current your system needs. They get hot, they waste energy, and in the worst cases they can melt.</p>
       <p>Good solar is not where you cut corners. The cable size must match your inverter and battery capacity. Always ask your installer what cable size they used, and why.</p>
       <figure class="my-6 mx-auto max-w-md">
-        <img src="/blogpost-17-cables.webp" alt="Comparison of thick copper solar cables and thin undersized cables" class="w-full h-48 sm:h-56 object-cover rounded-xl shadow-md" loading="lazy" />
+        <img src="/blogpost-15-cables.webp" alt="Comparison of thick copper solar cables and thin undersized cables" class="w-full h-48 sm:h-56 object-cover rounded-xl shadow-md" loading="lazy" />
         <figcaption class="mt-2 text-center text-xs sm:text-sm italic text-slate-500">Thick, correctly rated cables on one side. Thin cables that will overheat on the other.</figcaption>
       </figure>
 
@@ -414,7 +578,7 @@ export const blogPosts: BlogPost[] = [// Paste these two entries at the TOP of t
       <p>That means your inverter and batteries are exposed to voltage spikes and short circuits. One power surge can wipe everything out.</p>
       <p>A complete protection box must have a <strong>DC surge protector</strong>, a <strong>DC breaker</strong>, an <strong>AC breaker</strong>, and clear labels for each connection. If your system does not have this, it is not complete.</p>
       <figure class="my-6 mx-auto max-w-md">
-        <img src="/blogpost-17-box.webp" alt="Solar protection box with surge protector and labelled breakers" class="w-full h-48 sm:h-56 object-cover rounded-xl shadow-md" loading="lazy" />
+        <img src="/blogpost-15-box.webp" alt="Solar protection box with surge protector and labelled breakers" class="w-full h-48 sm:h-56 object-cover rounded-xl shadow-md" loading="lazy" />
         <figcaption class="mt-2 text-center text-xs sm:text-sm italic text-slate-500">A complete protection box with surge protection, breakers and labels.</figcaption>
       </figure>
 
@@ -423,7 +587,7 @@ export const blogPosts: BlogPost[] = [// Paste these two entries at the TOP of t
       <p>Neat wiring is not for aesthetics. It is for safety, troubleshooting and system longevity.</p>
       <p>When wiring is neat and labeled, any engineer can trace a fault in minutes. When it is messy, a small fault can take hours to find, and it can even cause a short circuit.</p>
       <figure class="my-6 mx-auto max-w-md">
-        <img src="/blogpost-17-wiring.webp" alt="Neat labelled solar wiring compared with messy disorganised wiring" class="w-full h-48 sm:h-56 object-cover rounded-xl shadow-md" loading="lazy" />
+        <img src="/blogpost-15-wiring.webp" alt="Neat labelled solar wiring compared with messy disorganised wiring" class="w-full h-48 sm:h-56 object-cover rounded-xl shadow-md" loading="lazy" />
         <figcaption class="mt-2 text-center text-xs sm:text-sm italic text-slate-500">Neat, labelled wiring (good) versus tangled wiring (a problem waiting to happen).</figcaption>
       </figure>
 
@@ -432,7 +596,7 @@ export const blogPosts: BlogPost[] = [// Paste these two entries at the TOP of t
       <p>If they installed and left immediately, that is a red flag.</p>
       <p>A professional installer must test the system under full load, confirm the battery is charging correctly, and show you how to monitor it before they leave.</p>
       <figure class="my-6 mx-auto max-w-md">
-        <img src="/blogpost-17-tools.webp" alt="Multimeter and clamp meter used to test a solar installation" class="w-full h-48 sm:h-56 object-cover rounded-xl shadow-md" loading="lazy" />
+        <img src="/blogpost-15-tools.webp" alt="Multimeter and clamp meter used to test a solar installation" class="w-full h-48 sm:h-56 object-cover rounded-xl shadow-md" loading="lazy" />
         <figcaption class="mt-2 text-center text-xs sm:text-sm italic text-slate-500">Testing tools such as a multimeter and clamp meter should be used before handover.</figcaption>
       </figure>
 
@@ -457,7 +621,7 @@ export const blogPosts: BlogPost[] = [// Paste these two entries at the TOP of t
     title: "IVEM-8 SMART BOOST: A Smarter Way To Power Your Home Or Business In Nigeria",
     seoTitle: "IVEM-8 SMART BOOST: 8kVA Solar System In Nigeria",
     date: "October 28, 2026",
-    image: "/ivem-8-smart-boost.webp",
+    image: "/blogpost-14.webp",
     imageFit: "contain",
     imageAlt: "IVEM-8 SMART BOOST 8kVA Felicity hybrid solar system with 17.5kWh lithium battery from Embrace Technologies Limited.",
     keywords: "8kVA solar system in Nigeria, 8kVA hybrid solar inverter, 17.5kWh lithium battery, Felicity solar system, residential solar installation in Nigeria, hybrid solar system for businesses",
