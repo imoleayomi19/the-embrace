@@ -753,7 +753,7 @@ export function Shop({ restoreScroll = false }: { restoreScroll?: boolean }) {
   const [powerSize, setPowerSize] = useState("All");
   const [restoreSnapshot, setRestoreSnapshot] = useState<ShopRestoreSnapshot | null>(null);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!restoreScroll || !pendingShopRestore) return;
     const snapshot = pendingShopRestore;
     pendingShopRestore = null;
@@ -765,11 +765,7 @@ export function Shop({ restoreScroll = false }: { restoreScroll?: boolean }) {
 
   useLayoutEffect(() => {
     if (!restoreSnapshot) return;
-    const timer = window.setTimeout(() => {
-      window.scrollTo({ top: restoreSnapshot.scrollY, left: 0, behavior: "auto" });
-      setRestoreSnapshot(null);
-    }, 50);
-    return () => window.clearTimeout(timer);
+    window.scrollTo({ top: restoreSnapshot.scrollY, left: 0, behavior: "auto" });
   }, [restoreSnapshot]);
 
   const saveProductPosition = (clickedProduct: SolarProduct) => {

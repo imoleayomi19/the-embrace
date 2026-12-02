@@ -1462,7 +1462,8 @@ export const blogPosts: BlogPost[] = [
       <p>The right system depends on your appliances, daily usage and backup needs. Our team can assess your property and design the right solar system for your home or business.</p>
       <p><a href="/contact" class="font-bold text-[#EA6936] hover:underline">Contact Embrace Technologies Limited</a> to start planning a quieter, more reliable and more affordable power solution.</p>
     `
-  }, {
+},
+{
     id: 3,
     slug: "common-solar-myths-nigeria-debunked-2026-guide",
     title: "3 Common Solar Myths in Nigeria Debunked [2026 Guide]",
