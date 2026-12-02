@@ -7,6 +7,7 @@ import { FloatingCalculatorButton } from './components/FloatingCalculatorButton'
 import { Home } from './pages/Home';
 import { Blog } from "./pages/Blog";
 import { BlogPost } from "./pages/BlogPost";
+import { hasPendingBlogScrollPosition } from "./utils/blogScrollRestoration";
 import { Services } from './pages/Services';
 import { About } from './pages/About';
 import { Projects } from './pages/Projects';
@@ -24,14 +25,17 @@ function AppShell() {
   const isReturningToShop = pathname === '/shop'
     && navigationType === 'POP'
     && /^\/shop\/[^/]+$/.test(previousPathname.current);
+  const isReturningToBlog = pathname === '/blog'
+    && /^\/blog\/[^/]+$/.test(previousPathname.current)
+    && hasPendingBlogScrollPosition();
 
   useEffect(() => {
     window.history.scrollRestoration = 'manual';
-    if (!isReturningToShop) {
+    if (!isReturningToShop && !isReturningToBlog) {
       window.scrollTo({ top: 0, left: 0, behavior: 'smooth' });
     }
     previousPathname.current = pathname;
-  }, [pathname, isReturningToShop]);
+  }, [pathname, isReturningToShop, isReturningToBlog]);
 
   return (
     <div className="flex flex-col min-h-screen overflow-x-hidden">
@@ -42,7 +46,7 @@ function AppShell() {
           <Route path="/about" element={<About />} />
           <Route path="/services" element={<Services />} />
           <Route path="/projects" element={<Projects />} />
-          <Route path="/blog" element={<Blog />} />
+          <Route path="/blog" element={<Blog restoreScroll={isReturningToBlog} />} />
           <Route path="/blog/:slug" element={<BlogPost />} />
           <Route path="/shop" element={<Shop restoreScroll={isReturningToShop} />} />
           <Route path="/shop/:slug" element={<Shop restoreScroll={false} />} />

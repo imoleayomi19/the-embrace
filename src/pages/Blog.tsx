@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { useNavigate, Link } from "react-router-dom";
 import { Search, X, Calendar, BookOpen, ChevronLeft, ChevronRight } from "lucide-react";
 import { Helmet } from "react-helmet-async";
 import { blogPosts } from "../data/blogPosts";
+import { consumePendingBlogScrollPosition, saveBlogScrollPosition } from "../utils/blogScrollRestoration";
 
 const fadeIn = {
   initial: { opacity: 0, y: 20 },
@@ -59,7 +60,7 @@ const glowVariants = {
   },
 };
 
-export function Blog() {
+export function Blog({ restoreScroll = false }: { restoreScroll?: boolean }) {
   const title = "BLOG";
   const navigate = useNavigate();
   const [isSearchExpanded, setIsSearchExpanded] = useState(false);
@@ -83,6 +84,14 @@ export function Blog() {
   const indexOfLastPost = currentPage * postsPerPage;
   const indexOfFirstPost = indexOfLastPost - postsPerPage;
   const currentPosts = sortedPosts.slice(indexOfFirstPost, indexOfLastPost);
+
+  useLayoutEffect(() => {
+    if (!restoreScroll) return;
+    const scrollPosition = consumePendingBlogScrollPosition();
+    if (scrollPosition !== null) {
+      window.scrollTo({ top: scrollPosition, left: 0, behavior: "auto" });
+    }
+  }, [restoreScroll]);
 
   const handleSearch = (e: React.ChangeEvent<HTMLInputElement>) => { setSearchQuery(e.target.value); setCurrentPage(1); };
   const handleSort = (e: React.ChangeEvent<HTMLSelectElement>) => { setSortBy(e.target.value); setCurrentPage(1); };
@@ -254,7 +263,15 @@ export function Blog() {
                   <h3 className="text-2xl font-montserrat font-bold mb-3 text-slate-800 normal-case">{post.title}</h3>
                   <div className="flex items-center gap-2 text-slate-500 text-sm italic mb-4"><Calendar className="w-4 h-4" /><span>{post.date}</span></div>
                   <p className="text-slate-600 mb-6">{post.description}</p>
-                  <button onClick={() => navigate(`/blog/${post.slug}`)} className="text-[#EA6936] font-semibold hover:gap-3">Read More →</button>
+                  <button
+                    onClick={() => {
+                      saveBlogScrollPosition(window.scrollY);
+                      navigate(`/blog/${post.slug}`);
+                    }}
+                    className="text-[#EA6936] font-semibold hover:gap-3"
+                  >
+                    Read More →
+                  </button>
                 </div>
               </motion.article>
             ))}
