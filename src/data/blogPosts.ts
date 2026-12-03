@@ -16,42 +16,43 @@ export type BlogPost = {
 export const blogPosts: BlogPost[] = [
   {
     id: 21,
-    slug: "7-reasons-to-choose-lithium-batteries-solar-nigeria",
+    slug: "lithium-battery-for-solar-system-in-nigeria",
     title: "7 Reasons to Choose a Lithium Battery for Your Solar System in Nigeria",
-    seoTitle: "7 Reasons to Choose Lithium Batteries for Solar in Nigeria",
+    seoTitle: "7 Reasons to Choose a Lithium Battery for Your Solar System in Nigeria",
     date: "November 30, 2026",
     image: "/blogpost-21.webp",
     imageAlt: "Rack-mounted lithium solar battery installed beside a hybrid inverter in a Nigerian home.",
-    keywords: "lithium battery Nigeria, lithium vs tubular battery, LiFePO4 solar battery, solar battery lifespan Nigeria, best battery for solar inverter, lithium battery Lagos",
+    keywords: "lithium battery for solar system in Nigeria, lithium vs tubular battery, LiFePO4 solar battery, solar battery lifespan Nigeria, best battery for solar inverter, lithium battery Lagos",
     description: "Lithium costs more upfront, so is it worth it? Here are 7 practical reasons Nigerian homes and businesses are choosing lithium batteries for solar, and when tubular still makes sense.",
-    metaDescription: "Lithium or tubular battery for solar in Nigeria? Learn 7 reasons to choose lithium: longer life, deeper usable capacity, faster charging, low maintenance and better long-term value.",
+    metaDescription: "Discover 7 reasons lithium batteries are becoming popular for solar systems in Nigeria. Compare lithium and tubular batteries and learn how to choose the right battery.",
     content: `
       <p>The battery is usually the most expensive part of a solar system, and the part most likely to disappoint if you choose wrongly. In Nigeria the choice is mainly between traditional <strong>tubular (lead-acid)</strong> batteries and <strong>lithium</strong> batteries.</p>
+      <p>Many lithium batteries used for solar storage are <strong>Lithium Iron Phosphate (LiFePO4 or LFP)</strong>, but characteristics vary between brands and models, so never assume all lithium batteries perform alike.</p>
       <p>Lithium costs more on the invoice, so is it worth it? Here are <strong>7 reasons</strong> more homes and businesses are choosing lithium, and an honest look at when tubular still makes sense.</p>
 
       <h2 class="text-[#1E3A5F] font-montserrat font-bold mt-8 mb-2">1. It Lasts Much Longer</h2>
       <p class="text-slate-600 font-medium italic -mt-1 mb-4">Lifespan is where lithium earns back its price.</p>
-      <p>Every battery can only be charged and discharged a certain number of times. Good lithium batteries are typically rated for several thousand cycles, while tubular batteries are rated for far fewer. In daily solar use, that can mean many years of lithium service against a replacement in two to four years for tubular. Always check the cycle rating and warranty of the exact model.</p>
+      <p>Every battery can only be charged and discharged a certain number of times. Good LiFePO4 batteries are typically rated for several thousand cycles, while tubular batteries are rated for far fewer. Depending on the battery quality and operating conditions, a quality lithium battery can provide several years of reliable service, often significantly longer than conventional tubular batteries. Actual lifespan depends on cycle life, depth of discharge, temperature and maintenance. Always check the cycle rating and warranty of the exact model.</p>
 
       <h2 class="text-[#1E3A5F] font-montserrat font-bold mt-8 mb-2">2. You Can Use More of What You Pay For</h2>
       <p class="text-slate-600 font-medium italic -mt-1 mb-4">Rated capacity is not the same as usable capacity.</p>
-      <p>To protect their lifespan, tubular batteries are usually discharged only to about half. Lithium batteries can safely give out most of their stored energy. So a lithium battery of the same rated size will often carry you through more of the night.</p>
+      <p>To protect their lifespan, tubular batteries are usually discharged only to about half. Lithium batteries generally support a higher depth of discharge, allowing more of their rated capacity to be used. However, the recommended usable capacity depends on the manufacturer's specifications. So a lithium battery of the same rated size can often carry you through more of the night.</p>
 
       <h2 class="text-[#1E3A5F] font-montserrat font-bold mt-8 mb-2">3. It Needs Almost No Maintenance</h2>
       <p class="text-slate-600 font-medium italic -mt-1 mb-4">Install it, set it, monitor it.</p>
-      <p>Lithium batteries are sealed. There is no topping up of fluid and little routine care beyond periodic inspection. A built-in battery management system (BMS) watches voltage, current and temperature and protects the cells.</p>
+      <p>Lithium batteries are sealed. There is no topping up of fluid and little routine care beyond periodic inspection. A built-in Battery Management System (BMS) monitors voltage, current and temperature while providing protection against operating conditions that could damage the battery.</p>
 
       <h2 class="text-[#1E3A5F] font-montserrat font-bold mt-8 mb-2">4. It Charges Faster</h2>
       <p class="text-slate-600 font-medium italic -mt-1 mb-4">Important when NEPA gives you only a few hours.</p>
-      <p>Lithium accepts charge quickly and steadily. After a cloudy day or a long outage, it recovers faster from solar or grid. Lead-acid batteries slow down as they fill, which can leave them partly charged for days if sunlight is limited.</p>
+      <p>Lithium batteries generally support faster charging and can accept higher charging currents than conventional tubular batteries, subject to their specifications, BMS limitations and inverter compatibility. After a cloudy day or a long outage, they can recover faster from solar or grid. Lead-acid batteries slow down as they fill, which can leave them partly charged for days if sunlight is limited.</p>
 
       <h2 class="text-[#1E3A5F] font-montserrat font-bold mt-8 mb-2">5. Less Energy Is Wasted</h2>
       <p class="text-slate-600 font-medium italic -mt-1 mb-4">More of your solar power reaches your appliances.</p>
-      <p>Some energy is always lost when a battery is charged and discharged. Lithium typically loses much less than lead-acid. Over a year, that means you need fewer panels to deliver the same usable energy.</p>
+      <p>Some energy is always lost when a battery is charged and discharged. Lithium typically loses much less than lead-acid. This means more of the energy generated by your solar panels is retained and made available for use.</p>
 
       <h2 class="text-[#1E3A5F] font-montserrat font-bold mt-8 mb-2">6. It Handles Heavy Loads Better</h2>
       <p class="text-slate-600 font-medium italic -mt-1 mb-4">Air conditioners, pumps and freezers demand a lot at once.</p>
-      <p>Lithium batteries can deliver high current without their voltage sagging as much as lead-acid. This helps inverters run motor loads more smoothly, as long as the inverter and battery are properly matched and sized.</p>
+      <p>Lithium batteries can deliver high current without their voltage sagging as much as lead-acid. This helps inverters run motor loads more smoothly, as long as the inverter and battery are properly matched and sized. However, the battery's continuous discharge current, peak discharge rating, BMS limitations and inverter capacity must be properly matched to the appliances being powered, particularly those with high starting currents.</p>
 
       <h2 class="text-[#1E3A5F] font-montserrat font-bold mt-8 mb-2">7. It Is Lighter and Smaller</h2>
       <p class="text-slate-600 font-medium italic -mt-1 mb-4">Easier installation and less space used.</p>
@@ -61,7 +62,7 @@ export const blogPosts: BlogPost[] = [
       <div class="my-6 overflow-x-auto rounded-xl border border-slate-200 shadow-sm">
         <table class="min-w-full border-collapse text-left text-sm sm:text-base">
           <thead class="bg-[#063b75] text-white">
-            <tr><th class="px-4 py-3 font-semibold">Feature</th><th class="px-4 py-3 font-semibold">Lithium</th><th class="px-4 py-3 font-semibold">Tubular (lead-acid)</th></tr>
+            <tr><th class="px-4 py-3 font-semibold">Feature</th><th class="px-4 py-3 font-semibold">Lithium (LiFePO4)</th><th class="px-4 py-3 font-semibold">Tubular (lead-acid)</th></tr>
           </thead>
           <tbody class="divide-y divide-slate-200 bg-white">
             <tr><td class="px-4 py-3 font-semibold text-[#063b75]">Upfront price</td><td class="px-4 py-3">Higher</td><td class="px-4 py-3">Lower</td></tr>
@@ -81,16 +82,17 @@ export const blogPosts: BlogPost[] = [
         <li><strong>Match the battery to the inverter.</strong> Voltage, communication and charge settings must be compatible.</li>
         <li><strong>Check the warranty</strong> in writing, including cycle life and who services it locally.</li>
         <li><strong>Avoid unbranded or unusually cheap packs.</strong> A poor BMS can make a lithium battery unsafe.</li>
-        <li><strong>Install it properly</strong> with the right breakers, cabling and ventilation.</li>
+        <li><strong>Ensure proper installation</strong> with appropriately sized cables, circuit breakers and protective devices, following the battery manufacturer's installation requirements.</li>
       </ul>
       <p>Already running batteries? Read the <a href="/blog/6-warning-signs-your-solar-battery-is-about-to-fail" class="font-bold text-[#EA6936] hover:underline">6 warning signs your solar battery is about to fail</a>, or see how a lithium bank is used in our <a href="/blog/ivem-8-smart-boost-hybrid-solar-system-nigeria" class="font-bold text-[#EA6936] hover:underline">IVEM-8 SMART BOOST system</a>.</p>
 
       <h2 class="text-[#1E3A5F] font-montserrat font-bold mt-10 mb-3">Final Word:</h2>
-      <p>Lithium usually costs more on day one and less over the years, with better usable power, less maintenance and faster recovery. The right choice depends on your load, hours of use and budget.</p>
+      <p>Lithium batteries generally offer longer service life, higher usable capacity, faster charging and lower maintenance requirements. Although the initial investment is higher, they can provide better long-term value. The right choice ultimately depends on your energy needs, expected backup duration and budget.</p>
 
       <div class="my-8 rounded-2xl border border-slate-200 bg-slate-50 p-6 md:p-8 shadow-sm">
-        <h3 class="text-[#1E3A5F] font-montserrat font-bold text-xl mb-3">Not Sure Which Battery Suits You?</h3>
-        <p class="mb-5 text-slate-700">Send us your appliance list and we will recommend the right battery size and type for your home or business.</p>
+        <h3 class="text-[#1E3A5F] font-montserrat font-bold text-xl mb-3">Let Embrace Technologies Help You Choose the Right Battery</h3>
+        <p class="mb-3 text-slate-700">At Embrace Technologies Limited, we help homeowners and businesses select the right battery capacity and technology based on their energy requirements, inverter specifications and expected backup duration.</p>
+        <p class="mb-5 text-slate-700">Send us your appliance list for a professional battery sizing recommendation.</p>
         <div class="flex flex-wrap gap-3">
           <a href="/contact" class="inline-flex items-center justify-center rounded-xl bg-[#EA6936] px-6 py-3.5 text-base font-bold text-white shadow-md transition-all hover:opacity-90 hover:shadow-lg">Contact Us</a>
           <a href="https://wa.me/2347061451583?text=Hello%20Embrace%20Technologies%2C%20I%20would%20like%20advice%20on%20a%20lithium%20battery%20for%20my%20solar%20system." target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center rounded-xl bg-[#25D366] px-6 py-3.5 text-base font-bold text-white shadow-md transition-all hover:bg-[#20ba59] hover:shadow-lg">Chat on WhatsApp</a>
