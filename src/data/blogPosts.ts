@@ -100,21 +100,21 @@ export const blogPosts: BlogPost[] = [
       </div>
     `
   },
-  {
+ {
     id: 20,
-    slug: "solar-prices-going-up-secure-2026-rates-nigeria",
-    title: "Solar Prices Are Going Up: Last Chance To Secure 2026 Rates?",
-    seoTitle: "Solar Prices in Nigeria: Secure 2026 Rates Before 2027",
+    slug: "solar-prices-in-nigeria-2027",
+    title: "Solar Prices in Nigeria: Is Now the Right Time to Buy Before 2027?",
+    seoTitle: "Solar Prices in Nigeria: Is Now the Right Time to Buy Before 2027?",
     date: "November 23, 2026",
     image: "/blogpost-20.webp",
     imageAlt: "Solar panels, inverter and lithium battery with a naira price tag, showing rising solar prices in Nigeria.",
-    keywords: "solar prices Nigeria, solar panel price increase Nigeria, inverter price Nigeria 2026, lithium battery price Nigeria, solar quote Lagos, naira dollar solar cost",
-    description: "Solar panel, inverter and battery prices in Nigeria can move quickly. Here is why, what may cost more in 2027, and how to lock a fair price safely.",
-    metaDescription: "Are solar prices going up in Nigeria? Learn what drives solar costs, what may cost more in 2027, and how to lock a fair quote safely before the year ends.",
+    keywords: "solar prices Nigeria, solar panel prices in Nigeria, inverter prices in Nigeria, lithium battery prices in Nigeria, cost of solar installation in Nigeria, solar system prices in Nigeria",
+    description: "Planning to install solar in Nigeria? Discover what influences solar equipment prices, what may change in 2027 and how to make a smart purchasing decision.",
+    metaDescription: "Planning to install solar in Nigeria? Discover what influences solar equipment prices, what may change in 2027 and how to make a smart purchasing decision.",
     content: `
-      <p>Solar panel and inverter prices in Nigeria have not stood still. If you planned to install solar this year, now may be the time to decide, before the new year brings new price lists.</p>
+      <p>If you have been planning to install a solar system, this is a good time to understand current market prices and consider your options before 2027. Changes in exchange rates, import costs and equipment availability could influence solar prices in the coming year.</p>
       <div class="my-6 rounded-xl border-l-4 border-[#063b75] bg-blue-50/60 p-4">
-        <p class="m-0 font-semibold text-[#063b75]">If you have been planning to go solar, this could be your last chance to buy at 2026 rates.</p>
+        <p class="m-0 font-semibold text-[#063b75]">If you have been considering a solar installation, getting a quotation now can help you understand current prices and secure equipment at an agreed price before any potential market adjustments.</p>
       </div>
       <p>Nobody can promise exactly where prices will go. But we can explain what moves them, so you can decide with facts instead of pressure.</p>
 
@@ -122,16 +122,16 @@ export const blogPosts: BlogPost[] = [
       <p class="text-slate-600 font-medium italic -mt-1 mb-4">Most of what you pay for is not made in Nigeria.</p>
 
       <h3 class="text-[#1E3A5F] font-montserrat font-bold mt-6 mb-3">1. The Naira and Dollar Rate</h3>
-      <p>Most solar panels, inverters and batteries are imported and priced in dollars. When the naira weakens against the dollar, the same equipment costs more naira at the shop, even if the price abroad has not changed. This is why global price drops do not always reach Nigerian buyers.</p>
+      <p>Most solar panels, inverters and lithium batteries used in Nigeria are imported. Changes in the naira-to-dollar exchange rate can therefore affect import costs and local selling prices, even when international equipment prices remain unchanged. This is one reason solar equipment prices in Nigeria may not always reflect price movements in the international market.</p>
 
       <h3 class="text-[#1E3A5F] font-montserrat font-bold mt-6 mb-3">2. Shipping Costs and Import Duty</h3>
-      <p>Freight, port charges and import duty are added before the equipment reaches a warehouse in Lagos. When any of these increase, sellers pass the increase on to the customer.</p>
+      <p>International freight, insurance, port charges, customs duties and other import-related expenses contribute to the final cost of solar equipment. When these expenses increase, they can influence the prices customers pay in the local market.</p>
 
       <h3 class="text-[#1E3A5F] font-montserrat font-bold mt-6 mb-3">3. High Demand in the Dry and Hot Season</h3>
-      <p>When the weather is hot and outages are heavy, more people rush to buy at the same time. Stock moves faster, and some sellers raise prices because they know buyers are in a hurry.</p>
+      <p>Demand for solar installations can increase during periods of high electricity consumption and unreliable grid supply. When more customers seek solar solutions at the same time, available stock may move faster, potentially affecting equipment availability, delivery timelines and selling prices.</p>
 
       <h2 class="text-[#1E3A5F] font-montserrat font-bold mt-8 mb-2">What May Cost More in 2027</h2>
-      <p class="text-slate-600 font-medium italic -mt-1 mb-4">Every part of the system is affected, in different ways.</p>
+      <p class="text-slate-600 font-medium italic -mt-1 mb-4">Potential price changes may affect different components of a solar installation depending on their sourcing, manufacturing and supply costs.</p>
       <div class="my-6 overflow-x-auto rounded-xl border border-slate-200 shadow-sm">
         <table class="min-w-full border-collapse text-left text-sm sm:text-base">
           <thead class="bg-[#063b75] text-white">
@@ -140,40 +140,40 @@ export const blogPosts: BlogPost[] = [
           <tbody class="divide-y divide-slate-200 bg-white">
             <tr><td class="px-4 py-3 font-semibold text-[#063b75]">Solar panels</td><td class="px-4 py-3">Imported and priced in dollars, so they follow the exchange rate.</td></tr>
             <tr><td class="px-4 py-3 font-semibold text-[#063b75]">Inverters</td><td class="px-4 py-3">Imported electronics, affected by freight, duty and exchange rate.</td></tr>
-            <tr><td class="px-4 py-3 font-semibold text-[#063b75]">Batteries, especially lithium</td><td class="px-4 py-3">The biggest single cost in most systems. Even a small percentage increase is a large naira amount.</td></tr>
+            <tr><td class="px-4 py-3 font-semibold text-[#063b75]">Batteries, especially lithium</td><td class="px-4 py-3">Battery prices, particularly lithium batteries, are influenced by exchange rates, international manufacturing costs, shipping and availability. Because batteries account for a significant portion of many solar system budgets, even modest price changes can affect the overall installation cost.</td></tr>
             <tr><td class="px-4 py-3 font-semibold text-[#063b75]">Installation</td><td class="px-4 py-3">Cables, breakers, protection devices and labour costs all move with inflation.</td></tr>
           </tbody>
         </table>
       </div>
-      <p>These are risks, not guarantees. Prices can also hold steady or fall when global equipment costs drop and the naira is stable. That is why you should compare quotes carefully and not panic-buy.</p>
+      <p>These are potential price pressures, not guaranteed increases. Actual prices will depend on exchange rates, international equipment costs, import expenses, local stock levels and market conditions. This makes it important to compare quotations, confirm product specifications and plan purchases carefully rather than make decisions based on speculation.</p>
 
       <h2 class="text-[#1E3A5F] font-montserrat font-bold mt-8 mb-2">What To Do Now</h2>
-      <p class="text-slate-600 font-medium italic -mt-1 mb-4">Three simple steps protect both your money and your price.</p>
+      <p class="text-slate-600 font-medium italic -mt-1 mb-4">Here are three important steps to help you make a safer purchase and protect your investment.</p>
 
       <h3 class="text-[#1E3A5F] font-montserrat font-bold mt-6 mb-3">1. Get a Quote in Writing</h3>
       <p>A price on a phone call can change next week. Ask for a written quote that lists every item, the brand and model, the quantity, installation, and how long the price stays valid.</p>
 
-      <h3 class="text-[#1E3A5F] font-montserrat font-bold mt-6 mb-3">2. Pay a Deposit to Lock the Price, Not the Full Amount</h3>
-      <p>A deposit can secure your price while the equipment is ordered or prepared. Do not pay the full amount upfront, and never send money to an unknown account. Confirm that the account name matches the registered company and keep your payment receipt.</p>
+      <h3 class="text-[#1E3A5F] font-montserrat font-bold mt-6 mb-3">2. Understand the payment terms before paying</h3>
+      <p>Before making payment, confirm the quotation's validity period, deposit requirements, balance payment terms and delivery conditions. If a deposit is required to secure the quoted price, ensure the arrangement and applicable terms are clearly documented. Only make payments to verified company accounts, and always obtain an official payment receipt.</p>
 
       <h3 class="text-[#1E3A5F] font-montserrat font-bold mt-6 mb-3">3. Ask for the Warranty and Installation Date</h3>
-      <p>Get the warranty terms for the panels, inverter, battery and installation in writing, along with a firm installation date. A low price without these is not a real saving.</p>
+      <p>Get the warranty terms for the panels, inverter, battery and installation in writing, along with a firm installation date. Always consider product quality, warranty coverage, installation standards and after-sales support alongside the quoted price.</p>
 
       <div class="my-8 rounded-r-xl border-l-4 border-[#EA6936] bg-slate-50 p-6 shadow-sm">
         <p class="m-0 text-base md:text-lg text-slate-800 font-medium">
-          <strong>Beware of "too good to be true" offers.</strong> A price far below everyone else usually means cheaper cables, no protection devices or fake equipment. Read <a href="/blog/5-red-flags-solar-installer-installation-mistakes-nigeria" class="font-bold text-[#EA6936] hover:underline">5 red flags to check in your installer</a> before you pay.
+          <strong>Beware of "too good to be true" offers.</strong> An unusually low quotation may involve substandard components, counterfeit products, inadequate protection devices or incomplete installation services. Always verify the equipment, specifications and installation scope before making payment. Read <a href="/blog/5-red-flags-solar-installer-installation-mistakes-nigeria" class="font-bold text-[#EA6936] hover:underline">5 red flags to check in your installer</a> before you pay.
         </p>
       </div>
 
       <h2 class="text-[#1E3A5F] font-montserrat font-bold mt-8 mb-2">Before You Buy: Size Your System Right</h2>
-      <p>Locking a price only helps if the system fits your needs. A system that is too small leaves you in the dark, and one that is too big wastes money. Our guides on <a href="/blog/what-size-solar-system-should-i-choose-nigeria" class="font-bold text-[#EA6936] hover:underline">what size of solar system to choose</a> and <a href="/blog/key-factors-choosing-solar-company-nigeria" class="font-bold text-[#EA6936] hover:underline">choosing a solar company</a> will help you ask the right questions.</p>
+      <p>Locking a price only helps if the system fits your needs. A system that is undersized may not adequately support your appliances, while an oversized system may result in unnecessary expenditure. Proper system sizing ensures that your inverter capacity, battery storage and solar panel arrangement match your actual energy requirements. Our guides on <a href="/blog/what-size-solar-system-should-i-choose-nigeria" class="font-bold text-[#EA6936] hover:underline">what size of solar system to choose</a> and <a href="/blog/key-factors-choosing-solar-company-nigeria" class="font-bold text-[#EA6936] hover:underline">choosing a solar company</a> will help you ask the right questions.</p>
 
       <h2 class="text-[#1E3A5F] font-montserrat font-bold mt-10 mb-3">Final Word:</h2>
-      <p>Prices depend on the exchange rate, shipping, duty and demand, and none of these are in your control. What you can control is acting with a written quote, a safe deposit and clear warranty terms.</p>
+      <p>Solar equipment prices in Nigeria are influenced by exchange rates, international manufacturing costs, shipping, import expenses and market demand. While nobody can predict exactly how prices will change in 2027, planning ahead, comparing quotations and understanding payment and warranty terms can help you make a better purchasing decision. If you are considering solar installation, getting a quotation now gives you a clearer picture of current costs and available options.</p>
 
       <div class="my-8 rounded-2xl border border-slate-200 bg-slate-50 p-6 md:p-8 shadow-sm">
-        <h3 class="text-[#1E3A5F] font-montserrat font-bold text-xl mb-3">Want Us To Check the Current Price for Your House?</h3>
-        <p class="mb-5 text-slate-700">Send us your load: fridge, AC, TV, fan and any other appliances. We will give you a free quote.</p>
+        <h3 class="text-[#1E3A5F] font-montserrat font-bold text-xl mb-3">Planning to Install Solar? Get a Free Quotation.</h3>
+        <p class="mb-5 text-slate-700">At Embrace Technologies Limited, we provide customised solar solutions for homes and businesses. Share your appliance list and energy requirements with us, and our team will recommend a suitable solar system based on your needs and budget.</p>
         <div class="flex flex-wrap gap-3">
           <a href="/contact" class="inline-flex items-center justify-center rounded-xl bg-[#EA6936] px-6 py-3.5 text-base font-bold text-white shadow-md transition-all hover:opacity-90 hover:shadow-lg">Get a Free Quote</a>
           <a href="https://wa.me/2347061451583?text=Hello%20Embrace%20Technologies%2C%20here%20is%20my%20load%20list%20(fridge%2C%20AC%2C%20TV%2C%20fan).%20Please%20send%20me%20a%20free%20solar%20quote." target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center rounded-xl bg-[#25D366] px-6 py-3.5 text-base font-bold text-white shadow-md transition-all hover:bg-[#20ba59] hover:shadow-lg">Send My Load on WhatsApp</a>
