@@ -34,7 +34,7 @@ const HERO_IMAGES = [
 function Hero() {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
-  const [direction, setDirection] = useState(0); // -1 for prev, 1 for next
+  const [, setDirection] = useState(0);
 
   const scrollToProducts = () => {
     document.getElementById("products")?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -636,7 +636,13 @@ function ProductDetail({ product }: { product: SolarProduct }) {
       <div className="mx-auto max-w-6xl px-4">
         <button
           type="button"
-          onClick={() => navigate(cameFromShop ? -1 : "/shop")}
+          onClick={() => {
+            if (cameFromShop) {
+              navigate(-1);
+            } else {
+              navigate("/shop");
+            }
+          }}
           className="mt-5 inline-flex items-center gap-2 font-montserrat text-xs font-bold uppercase tracking-[0.16em] text-slate-600 hover:text-secondary"
         >
           <ArrowLeft className="h-4 w-4" /> Back to shop

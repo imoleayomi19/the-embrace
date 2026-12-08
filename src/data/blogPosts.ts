@@ -212,7 +212,8 @@ export const blogPosts: BlogPost[] = [
         <table class="min-w-full border-collapse text-left text-sm sm:text-base">
           <thead class="bg-[#063b75] text-white">
             <tr><th class="px-4 py-3 font-semibold">System type</th><th class="px-4 py-3 font-semibold">How it works</th><th class="px-4 py-3 font-semibold">Best for</th></tr>
-          </thead>
+          
+            </thead>
           <tbody class="divide-y divide-slate-200 bg-white">
             <tr><td class="px-4 py-3 font-semibold text-[#063b75]">Hybrid</td><td class="px-4 py-3">Solar, battery and grid work together. The system uses solar first, then battery, and can fall back on the grid.</td><td class="px-4 py-3">Most homes and small businesses. The most popular choice in Nigeria.</td></tr>
             <tr><td class="px-4 py-3 font-semibold text-[#063b75]">Off-grid</td><td class="px-4 py-3">Fully independent of the grid. Solar and battery supply everything.</td><td class="px-4 py-3">Locations with no grid, or owners who want complete independence.</td></tr>
@@ -386,7 +387,7 @@ export const blogPosts: BlogPost[] = [
       <div class="clear-both"></div>
 
       <h2 class="text-[#1E3A5F] font-montserrat font-bold mt-8 mb-2">Cable Engineering: The Silent Killer</h2>
-      <p class="text-slate-600 font-medium italic -mt-1 mb-4">Cheap installs use cables that "fit the budget."</p>
+      <p class="text-slate-600 font-medium italic -mt-1 mb-4">Cheap installs use cables that "fit the budg et."</p>
       <p>Professionals size cables based on:</p>
       <ul>
         <li><strong>Current (Amps):</strong> how much current the cable must carry.</li>

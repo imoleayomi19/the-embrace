@@ -41,7 +41,7 @@ export function FloatingCalculatorButton() {
                 <Calculator className="w-4 h-4 sm:w-5 sm:h-5 text-white" />
               </span>
               <span className="font-montserrat font-bold italic text-white text-sm sm:text-base tracking-wide whitespace-nowrap drop-shadow-sm">
-                Use Calculator
+                ETL
               </span>
             </button>
 
