@@ -1,8 +1,7 @@
 import { useMemo, useState, useEffect, useLayoutEffect, useRef } from "react";
-import { ArrowDown, ArrowLeft, Check, ShoppingCart, ChevronLeft, ChevronRight } from "lucide-react";
+import { ArrowLeft, Check, ChevronLeft, ChevronRight } from "lucide-react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { getShopProduct, shopProducts, type SolarProduct } from "../data/shopProducts";
-import { useCart } from "../context/cartStore";
 
 type ShopRestoreSnapshot = {
   productId: string;
@@ -23,121 +22,116 @@ function getProductCardId(product: SolarProduct) {
   return `product-${identifier}`;
 }
 
-// Hero images - replace these with your actual product flyer images
-const HERO_IMAGES = [
-  "/products/product.webp",
-  "/products/product.webp",
-  "/products/product.webp",
-  "/products/product.webp",
+const HERO_PRODUCTS = ["4KW", "6KW", "8KW", "12KW"].flatMap((powerSize) =>
+  shopProducts
+    .filter((product) => product.brand === "IVEM" && product.powerSize === powerSize)
+    .slice(0, 3)
+);
+const HERO_TRACK_PRODUCTS = [
+  ...HERO_PRODUCTS.slice(-2),
+  ...HERO_PRODUCTS,
+  ...HERO_PRODUCTS.slice(0, 2),
 ];
 
 function Hero() {
-  const [currentIndex, setCurrentIndex] = useState(0);
-  const [isPaused, setIsPaused] = useState(false);
-  const [, setDirection] = useState(0);
+  const [position, setPosition] = useState(2);
+  const [visibleCount, setVisibleCount] = useState(3);
+  const [transitionEnabled, setTransitionEnabled] = useState(true);
+  const currentIndex = (position - 2 + HERO_PRODUCTS.length) % HERO_PRODUCTS.length;
 
-  const scrollToProducts = () => {
-    document.getElementById("products")?.scrollIntoView({ behavior: "smooth", block: "start" });
-  };
-
-  // Auto-slide functionality
   useEffect(() => {
-    if (isPaused) return;
+    const mobileQuery = window.matchMedia("(max-width: 767px)");
+    const updateVisibleCount = () => setVisibleCount(mobileQuery.matches ? 1 : 3);
 
-    const interval = setInterval(() => {
-      setDirection(1);
-      setCurrentIndex((prev) => (prev + 1) % HERO_IMAGES.length);
-    }, 5000); // Change image every 5 seconds
+    updateVisibleCount();
+    mobileQuery.addEventListener("change", updateVisibleCount);
+    return () => mobileQuery.removeEventListener("change", updateVisibleCount);
+  }, []);
 
-    return () => clearInterval(interval);
-  }, [isPaused]);
+  useEffect(() => {
+    const interval = window.setInterval(() => {
+      setPosition((previous) => previous + 1);
+    }, 4000);
 
-  const goToPrevious = () => {
-    setDirection(-1);
-    setCurrentIndex((prev) => (prev - 1 + HERO_IMAGES.length) % HERO_IMAGES.length);
+    return () => window.clearInterval(interval);
+  }, []);
+
+  const normalizeLoopPosition = () => {
+    if (position === HERO_PRODUCTS.length + 2 || position === 1) {
+      setTransitionEnabled(false);
+      setPosition(position === 1 ? HERO_PRODUCTS.length + 1 : 2);
+      window.requestAnimationFrame(() => {
+        window.requestAnimationFrame(() => setTransitionEnabled(true));
+      });
+    }
   };
 
-  const goToNext = () => {
-    setDirection(1);
-    setCurrentIndex((prev) => (prev + 1) % HERO_IMAGES.length);
-  };
-
-  const goToSlide = (index: number) => {
-    setDirection(index > currentIndex ? 1 : -1);
-    setCurrentIndex(index);
-  };
+  const trackWidth = (HERO_TRACK_PRODUCTS.length * 100) / visibleCount;
+  const itemWidth = 100 / HERO_TRACK_PRODUCTS.length;
 
   return (
-    <section
-      className="relative mt-16 h-[85vh] min-h-[600px] w-full overflow-hidden sm:mt-20 lg:mt-24"
-      onMouseEnter={() => setIsPaused(true)}
-      onMouseLeave={() => setIsPaused(false)}
-    >
-      {/* Slider Container */}
-      <div className="relative h-full w-full">
-        {HERO_IMAGES.map((src, index) => (
-          <div
-            key={src}
-            className={`absolute inset-0 transition-opacity duration-1000 ease-in-out ${index === currentIndex ? "opacity-100 z-10" : "opacity-0 z-0"
-              }`}
-          >
+    <section className="relative mt-16 h-[85vh] min-h-[600px] w-full overflow-hidden bg-white sm:mt-20 lg:mt-24" aria-label="Featured IVEM products">
+      <div className="relative h-full w-full overflow-hidden">
+        <div
+          className={`flex h-full ${transitionEnabled ? "transition-transform duration-700 ease-in-out" : ""}`}
+          style={{
+            width: `${trackWidth}%`,
+            transform: `translateX(-${position * itemWidth}%)`,
+          }}
+          onTransitionEnd={normalizeLoopPosition}
+        >
+          {HERO_TRACK_PRODUCTS.map((product, index) => (
             <div
-              className="absolute inset-0 bg-cover bg-center bg-no-repeat"
-              style={{ backgroundImage: `url(${src})` }}
-            />
-            {/* Removed the dark overlay so images are crystal clear */}
-          </div>
-        ))}
+              key={`${product.slug}-${index}`}
+              className="h-full shrink-0 p-4 sm:p-6 lg:p-8"
+              style={{ width: `${itemWidth}%` }}
+            >
+              <Link
+                to={`/shop/${product.slug}`}
+                state={{ fromShop: true }}
+                aria-label={`View ${product.name}`}
+                className="flex h-full w-full items-center justify-center bg-white"
+              >
+                <img
+                  src={product.images[0]}
+                  alt={product.name}
+                  className="h-full w-full object-contain"
+                  draggable={false}
+                />
+              </Link>
+            </div>
+          ))}
+        </div>
       </div>
 
-      {/* Navigation Buttons */}
       <button
         type="button"
-        onClick={goToPrevious}
-        aria-label="Previous slide"
-        className="absolute left-4 top-1/2 z-20 -translate-y-1/2 rounded-full bg-white/90 p-3 text-slate-900 shadow-lg transition-all duration-300 hover:bg-white hover:scale-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
+        onClick={() => setPosition((previous) => previous - 1)}
+        aria-label="Previous products"
+        className="absolute left-3 top-1/2 z-20 -translate-y-1/2 rounded-full bg-white/90 p-2 text-slate-900 shadow-lg transition hover:scale-110 hover:bg-white sm:left-4 sm:p-3"
       >
         <ChevronLeft className="h-6 w-6 sm:h-8 sm:w-8" />
       </button>
-
       <button
         type="button"
-        onClick={goToNext}
-        aria-label="Next slide"
-        className="absolute right-4 top-1/2 z-20 -translate-y-1/2 rounded-full bg-white/90 p-3 text-slate-900 shadow-lg transition-all duration-300 hover:bg-white hover:scale-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
+        onClick={() => setPosition((previous) => previous + 1)}
+        aria-label="Next products"
+        className="absolute right-3 top-1/2 z-20 -translate-y-1/2 rounded-full bg-white/90 p-2 text-slate-900 shadow-lg transition hover:scale-110 hover:bg-white sm:right-4 sm:p-3"
       >
         <ChevronRight className="h-6 w-6 sm:h-8 sm:w-8" />
       </button>
 
-      {/* Slide Indicators */}
       <div className="absolute bottom-6 left-1/2 z-20 flex -translate-x-1/2 gap-2">
-        {HERO_IMAGES.map((_, index) => (
+        {HERO_PRODUCTS.map((product, index) => (
           <button
-            key={index}
+            key={product.slug}
             type="button"
-            onClick={() => goToSlide(index)}
-            aria-label={`Go to slide ${index + 1}`}
+            onClick={() => setPosition(index + 2)}
+            aria-label={`Show ${product.name}`}
             aria-current={index === currentIndex}
-            className={`h-2 rounded-full transition-all duration-300 ${index === currentIndex
-              ? "w-8 bg-primary"
-              : "w-2 bg-slate-400 hover:bg-slate-500"
-              }`}
+            className={`h-2 rounded-full transition-all duration-300 ${index === currentIndex ? "w-8 bg-primary" : "w-2 bg-slate-400 hover:bg-slate-500"}`}
           />
         ))}
-      </div>
-
-      {/* Centered Content */}
-      <div className="relative z-10 flex h-full w-full flex-col items-center justify-center px-4 text-center pt-20 md:pt-32">
-        <div className="mt-10 flex w-full max-w-md flex-col items-center gap-4">
-          <button
-            type="button"
-            onClick={scrollToProducts}
-            aria-label="Shop products"
-            className="group inline-flex h-16 w-12 items-center justify-center rounded-full border-2 border-white/90 bg-white/5 text-white shadow-xl backdrop-blur-sm transition-colors hover:bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white motion-reduce:transition-none"
-          >
-            <ArrowDown className="h-7 w-7 transition-transform group-hover:animate-bounce motion-reduce:group-hover:animate-none" />
-          </button>
-        </div>
       </div>
     </section>
   );
@@ -446,15 +440,8 @@ function ProductCard({
   product: SolarProduct;
   onProductClick: () => void;
 }) {
-  const { addToCart } = useCart();
   const startingPrice = product.configurations.reduce<number | null>((lowest, option) =>
     option.price === null ? lowest : lowest === null ? option.price : Math.min(lowest, option.price), null);
-  const startingConfiguration = product.configurations.reduce<(typeof product.configurations)[number] | null>(
-    (lowest, option) => option.price === null || (lowest !== null && lowest.price !== null && lowest.price <= option.price)
-      ? lowest
-      : option,
-    null
-  ) ?? product.configurations[0];
 
   return (
     <article id={getProductCardId(product)} className="group flex h-full flex-col overflow-hidden rounded-sm bg-white shadow-sm ring-1 ring-slate-200 transition duration-300 hover:-translate-y-1 hover:shadow-xl">
@@ -484,8 +471,9 @@ function ProductCard({
           onClick={onProductClick}
           className="inline-flex items-center justify-center rounded-sm border border-secondary px-3 py-2 font-montserrat text-xs font-bold text-secondary transition hover:bg-secondary hover:text-primary"
         >
-          View Full Price Chart
+          View Product Details
         </Link>
+        {/*
         <button
           type="button"
           onClick={() => addToCart({
@@ -500,6 +488,7 @@ function ProductCard({
           <ShoppingCart className="h-4 w-4" />
           Add to Cart
         </button>
+        */}
       </div>
     </article>
   );

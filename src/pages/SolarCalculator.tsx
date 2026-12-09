@@ -55,6 +55,47 @@ const APPLIANCE_PRESETS: Preset[] = [
   { name: "Water Dispenser", watts: 500, hoursPerDay: 4, iconKey: "waterDispenser" },
 ];
 
+const NIGERIAN_LOCATIONS = [
+  "Abia",
+  "Adamawa",
+  "Akwa Ibom",
+  "Anambra",
+  "Bauchi",
+  "Bayelsa",
+  "Benue",
+  "Borno",
+  "Cross River",
+  "Delta",
+  "Ebonyi",
+  "Edo",
+  "Ekiti",
+  "Enugu",
+  "FCT (Abuja)",
+  "Gombe",
+  "Imo",
+  "Jigawa",
+  "Kaduna",
+  "Kano",
+  "Katsina",
+  "Kebbi",
+  "Kogi",
+  "Kwara",
+  "Lagos",
+  "Nasarawa",
+  "Niger",
+  "Ogun",
+  "Ondo",
+  "Osun",
+  "Oyo",
+  "Plateau",
+  "Rivers",
+  "Sokoto",
+  "Taraba",
+  "Yobe",
+  "Zamfara",
+  "Other",
+];
+
 // Vector Appliance Graphics matching real home appliances
 function ApplianceGraphic({ iconKey }: { iconKey: string }) {
   switch (iconKey) {
@@ -230,12 +271,24 @@ function formatBackupDuration(actualHours: number, requestedHours: number) {
     : `${actualHours.toFixed(1)} hours`;
 }
 
+function formatModeBackupDuration(
+  actualHours: number,
+  calculationMode: CalculationMode,
+  requestedHours: number
+) {
+  return calculationMode === "backup-hours"
+    ? formatBackupDuration(actualHours, requestedHours)
+    : `${actualHours.toFixed(1)} hours`;
+}
+
 const WATTS_PER_UNIT: Record<PowerUnit, number> = {
   W: 1,
   HP: 746,
   "BTU/h": 0.293071,
 };
 const INVERTER_EFFICIENCY = 0.8;
+const POWER_FACTOR = 0.8;
+const INVERTER_SIZING_SAFETY_FACTOR = 1.25;
 const PEAK_SUN_HOURS = 4.5;
 const PV_PERFORMANCE_RATIO = 0.8;
 const BATTERY_CHARGING_EFFICIENCY = 0.95;
@@ -280,7 +333,6 @@ type PackageOption = {
   batteryChargingCurrentA: number;
   compatibilityFailures: string[];
   actualBackupHours: number;
-  estimatedGenerationKwh: number;
   estimatedRechargeHours: number;
 };
 
@@ -288,6 +340,8 @@ type PackageRecommendation = {
   label: string;
   option: PackageOption;
 };
+
+type CalculationMode = "known-hours" | "backup-hours";
 
 function getStorageCapacityKwh(storage: string, batteryVoltage: number): number {
   const capacityPattern = /(?:(\d+(?:\.\d+)?)\s*[x×]\s*)?(\d+(?:\.\d+)?)\s*(Ah|kWh)/gi;
@@ -314,7 +368,9 @@ function getPackageOptions(
   requiredSolarKw: number,
   daytimeLoadKwh: number,
   batteryRechargeEnergyKwh: number,
-  batteryVoltage: number
+  batteryVoltage: number,
+  peakLoadWatts: number,
+  useBackupHoursOnly: boolean
 ): PackageOption[] {
   const daytimeLoadKw = daytimeLoadKwh / PEAK_SUN_HOURS / INVERTER_EFFICIENCY;
   const requiredChargingKw =
@@ -346,7 +402,6 @@ function getPackageOptions(
         batteryChargingCurrentA: 0,
         compatibilityFailures: [] as string[],
         actualBackupHours: 0,
-        estimatedGenerationKwh: 0,
         estimatedRechargeHours: 0,
       };
       const batteryDescription = configuration.storage || configuration.battery;
@@ -363,12 +418,13 @@ function getPackageOptions(
         (option.maxBatteryChargingCurrentAmps * batteryVoltage) / 1000
       );
 
-      option.actualBackupHours =
-        dailyEnergyKwh > 0
+      option.actualBackupHours = useBackupHoursOnly
+        ? peakLoadWatts > 0
+          ? (option.usableBatteryCapacityKwh * INVERTER_EFFICIENCY) / (peakLoadWatts / 1000)
+          : 0
+        : dailyEnergyKwh > 0
           ? option.usableBatteryCapacityKwh / (dailyEnergyKwh / 24)
           : 0;
-      option.estimatedGenerationKwh =
-        option.solarCapacityKw * PEAK_SUN_HOURS * PV_PERFORMANCE_RATIO;
       option.estimatedRechargeHours =
         chargingPowerAvailableKw > 0
           ? batteryRechargeEnergyKwh / (chargingPowerAvailableKw * BATTERY_CHARGING_EFFICIENCY)
@@ -404,9 +460,6 @@ function getPackageOptions(
           `PV battery charging current exceeds the ${option.maxBatteryChargingCurrentAmps} A inverter limit.`
         );
       }
-      if (option.estimatedGenerationKwh < dailyEnergyKwh) {
-        option.compatibilityFailures.push("PV generation is below daily energy - consider adding panels");
-      }
       if (chargingPowerAvailableKw < requiredChargingKw) {
         option.compatibilityFailures.push("PV power cannot cover the expected daytime load and required battery charging power.");
       }
@@ -419,12 +472,8 @@ function getPackageOptions(
   );
 }
 
-function getPackageWarnings(option: PackageOption, dailyEnergyKwh: number): string[] {
+function getPackageWarnings(option: PackageOption): string[] {
   const warnings: string[] = [];
-  if (option.estimatedGenerationKwh < dailyEnergyKwh) {
-    warnings.push("PV generation is below daily energy - consider adding panels");
-  }
-
   const batteryChargingFails =
     !isBatteryChargingCurrentWithinLimit(
       option.batteryChargingCurrentA,
@@ -546,6 +595,7 @@ export function SolarCalculator() {
   const [appliances, setAppliances] = useState<Appliance[]>([]);
 
   const [hasCalculated, setHasCalculated] = useState<boolean>(false);
+  const [calculationMode, setCalculationMode] = useState<CalculationMode>("backup-hours");
   const [desiredBackupHours, setDesiredBackupHours] = useState<number>(8);
   const [installationLocation, setInstallationLocation] = useState<string>("Lagos");
   const [customerBudget, setCustomerBudget] = useState<number | "">("");
@@ -563,16 +613,27 @@ export function SolarCalculator() {
   // Calculations
   const totals = useMemo(() => {
     const runningWatts = appliances.reduce((sum, item) => sum + item.quantity * item.watts, 0);
-    const dailyEnergyWh = appliances.reduce(
-      (sum, item) => sum + item.quantity * item.watts * item.hoursPerDay,
-      0
-    );
-    const dailyEnergyKwh = dailyEnergyWh / 1000;
+    const applianceDailyEnergyKwh =
+      calculationMode === "known-hours"
+        ? appliances.reduce(
+            (sum, item) => sum + item.quantity * item.watts * item.hoursPerDay,
+            0
+          ) / 1000
+        : 0;
+    const backupEnergyKwh =
+      calculationMode === "backup-hours"
+        ? (runningWatts * desiredBackupHours) / 1000
+        : 0;
+    const dailyEnergyKwh =
+      calculationMode === "backup-hours"
+        ? backupEnergyKwh
+        : applianceDailyEnergyKwh;
     const daytimeEnergyKwh = dailyEnergyKwh * DAYTIME_ENERGY_SHARE;
     const nighttimeEnergyKwh = dailyEnergyKwh * NIGHTTIME_ENERGY_SHARE;
 
     const requiredInverterKva =
-      runningWatts < 3200 ? 4 : runningWatts <= 4800 ? 6 : runningWatts <= 6400 ? 8 : 12;
+      (runningWatts * INVERTER_SIZING_SAFETY_FACTOR) /
+      (1000 * INVERTER_EFFICIENCY * POWER_FACTOR);
 
     const batteryVoltage = calculatorConfig.batteryVoltage || 48;
     const daytimeEnergyToServe = daytimeEnergyKwh / INVERTER_EFFICIENCY;
@@ -584,23 +645,26 @@ export function SolarCalculator() {
         (BATTERY_CHARGING_EFFICIENCY * BATTERY_DISCHARGE_EFFICIENCY * INVERTER_EFFICIENCY);
     const requiredSolarCapacityKw =
       requiredSolarEnergyKwh / (PEAK_SUN_HOURS * PV_PERFORMANCE_RATIO);
-    const backupEnergyKwh = (runningWatts * desiredBackupHours) / 1000;
     const requiredBatteryCapacityKwh =
-      (backupEnergyKwh * BATTERY_SIZING_SAFETY_MARGIN) /
-      (BATTERY_DEPTH_OF_DISCHARGE * BATTERY_DISCHARGE_EFFICIENCY * INVERTER_EFFICIENCY);
+      calculationMode === "backup-hours"
+        ? backupEnergyKwh / INVERTER_EFFICIENCY
+        : (dailyEnergyKwh * BATTERY_SIZING_SAFETY_MARGIN) /
+          (BATTERY_DEPTH_OF_DISCHARGE * BATTERY_DISCHARGE_EFFICIENCY * INVERTER_EFFICIENCY);
     const packageOptions = getPackageOptions(
       dailyEnergyKwh,
       requiredInverterKva,
       requiredSolarCapacityKw,
       daytimeEnergyToServe,
       batteryEnergyToRecharge,
-      batteryVoltage
+      batteryVoltage,
+      runningWatts,
+      calculationMode === "backup-hours"
     );
     const recommendations = recommendPackages(
       packageOptions,
       requiredInverterKva,
       requiredSolarCapacityKw,
-      (dailyEnergyKwh * desiredBackupHours) / 24
+      requiredBatteryCapacityKwh
     );
     const recommendedPackage = recommendations[0]?.option;
     const completeSystemCost = recommendedPackage?.configuration.price ?? 0;
@@ -643,7 +707,6 @@ export function SolarCalculator() {
     return {
       runningWatts,
       requiredInverterKva,
-      dailyEnergyWh,
       dailyEnergyKwh,
       requiredSolarEnergyKwh,
       requiredSolarCapacityKw,
@@ -659,8 +722,6 @@ export function SolarCalculator() {
       validationPackage: recommendedPackage ?? closestFailedPackage,
       actualBackupHours:
         performancePackage?.actualBackupHours ?? 0,
-      estimatedGenerationKwh:
-        performancePackage?.estimatedGenerationKwh ?? 0,
       estimatedRechargeHours:
         performancePackage?.estimatedRechargeHours ?? 0,
       validationFailures: recommendedPackage
@@ -678,9 +739,28 @@ export function SolarCalculator() {
     };
   }, [
     appliances,
+    calculationMode,
     desiredBackupHours,
     customerBudget,
   ]);
+
+  function handleCalculationModeChange(mode: CalculationMode) {
+    setHasCalculated(false);
+    setCalculationMode(mode);
+    setAppliances((prev) =>
+      prev.map((item) => ({
+        ...item,
+        hoursPerDay:
+          mode === "backup-hours"
+            ? 0
+            : item.hoursPerDay > 0
+              ? item.hoursPerDay
+              : APPLIANCE_PRESETS.find(
+                  (preset) => preset.name.toLowerCase() === item.name.toLowerCase()
+                )?.hoursPerDay ?? 8,
+      }))
+    );
+  }
 
   // Click to add preset
   function handleAddPreset(preset: Preset) {
@@ -700,7 +780,7 @@ export function SolarCalculator() {
           quantity: 1,
           watts: preset.watts,
           powerUnit: "W",
-          hoursPerDay: preset.hoursPerDay,
+          hoursPerDay: calculationMode === "backup-hours" ? 0 : preset.hoursPerDay,
           iconKey: preset.iconKey,
         },
       ];
@@ -748,7 +828,7 @@ export function SolarCalculator() {
         quantity: 1,
         watts: customWatts || 100,
         powerUnit: customPowerUnit,
-        hoursPerDay: customHours || 6,
+        hoursPerDay: calculationMode === "backup-hours" ? 0 : customHours || 6,
         iconKey: "bulb",
       },
     ]);
@@ -819,9 +899,9 @@ export function SolarCalculator() {
     `• Peak Load: ${totals.runningWatts.toLocaleString()} W\n` +
     `• Daily Energy: ${totals.dailyEnergyKwh.toFixed(2)} kWh\n` +
     appliances.map((item) =>
-      `• ${item.quantity} × ${item.name}: ${item.watts.toLocaleString()} W for ${item.hoursPerDay} h/day\n`
+      `• ${item.quantity} × ${item.name}: ${item.watts.toLocaleString()} W${calculationMode === "known-hours" ? ` for ${item.hoursPerDay} h/day` : ""}\n`
     ).join("") +
-    `• Desired backup: ${desiredBackupHours} hours\n` +
+    `${calculationMode === "backup-hours" ? `• Desired backup: ${desiredBackupHours} hours\n` : ""}` +
     `• Installation location: ${installationLocation}\n` +
     `• Budget: ${customerBudget === "" ? "Not specified" : formatCurrency(customerBudget)}\n\n` +
     `⚡ Recommended Complete Solar Package:\n` +
@@ -832,8 +912,8 @@ export function SolarCalculator() {
         `• Solar panels: ${totals.recommendedPackage.configuration.panels || totals.recommendedPackage.configuration.solar}\n` +
         `• Package price: ${formatCurrency(totals.completeSystemCost)}\n` +
         `• Calculated inverter capacity needed: ${totals.requiredInverterKva.toFixed(2)} kVA\n` +
-        `• Estimated backup: ${formatBackupDuration(totals.actualBackupHours, desiredBackupHours)}\n` +
-        `${totals.inverterMeetsLoad ? "The inverter can handle the peak load; backup duration is an estimate.\n" : "No listed inverter can handle the calculated peak load.\n"}`
+        `${calculationMode === "backup-hours" ? `• Estimated backup: ${formatModeBackupDuration(totals.actualBackupHours, calculationMode, desiredBackupHours)}\n` : ""}` +
+        `${totals.inverterMeetsLoad ? calculationMode === "backup-hours" ? "The inverter can handle the peak load; backup duration is an estimate.\n" : "The inverter can handle the peak load; battery sizing uses daily appliance energy.\n" : "No listed inverter can handle the calculated peak load.\n"}`
       : "• No complete package is currently available in the shop catalog.\n") +
     `\n` +
     `I would like to speak with an engineer to order this system.`
@@ -868,7 +948,7 @@ export function SolarCalculator() {
               className="inline-block pb-1.5 sm:pb-2 border-b-[3px] sm:border-b-4 border-[#fd8d07]"
               style={{ textTransform: "uppercase" }}
             >
-              EMBRACE TECHNOLOGIES LIMITED
+              E T L
             </span>
             {/* Line 2: Solar Load Calculator */}
             <span style={{ textTransform: "none" }}>Solar Load Calculator</span>
@@ -1020,11 +1100,12 @@ export function SolarCalculator() {
                           <label className="block text-slate-500 mb-1">Hours used per day</label>
                           <input
                             type="number"
-                            min="0.5"
+                            min={calculationMode === "backup-hours" ? 0 : 0.5}
                             max="24"
                             step="0.5"
                             required
-                            value={customHours}
+                            value={calculationMode === "backup-hours" ? 0 : customHours}
+                            disabled={calculationMode === "backup-hours"}
                             onChange={(e) => setCustomHours(Number(e.target.value))}
                             className="w-full px-3 py-2 rounded-lg border border-slate-300 text-slate-800 focus:outline-none focus:ring-2 focus:ring-primary/40 text-xs"
                           />
@@ -1065,6 +1146,37 @@ export function SolarCalculator() {
                   </h2>
                 </div>
 
+                <fieldset className="rounded-xl border border-slate-200 bg-slate-50 p-3 font-poppins text-xs">
+                  <legend className="px-1 font-semibold text-slate-700">Calculation mode</legend>
+                  <div className="flex flex-col gap-2 sm:flex-row sm:gap-6">
+                    <label className="inline-flex items-center gap-2">
+                      <input
+                        type="radio"
+                        name="calculation-mode"
+                        value="known-hours"
+                        checked={calculationMode === "known-hours"}
+                        onChange={() => handleCalculationModeChange("known-hours")}
+                      />
+                      I know my hours
+                    </label>
+                    <label className="inline-flex items-center gap-2">
+                      <input
+                        type="radio"
+                        name="calculation-mode"
+                        value="backup-hours"
+                        checked={calculationMode === "backup-hours"}
+                        onChange={() => handleCalculationModeChange("backup-hours")}
+                      />
+                      Use default 8 hours backup
+                    </label>
+                  </div>
+                </fieldset>
+                {calculationMode === "backup-hours" && (
+                  <p className="rounded-lg bg-sky-50 px-3 py-2 font-poppins text-xs text-sky-800">
+                    You selected {desiredBackupHours} hours backup. Appliance hours are not needed.
+                  </p>
+                )}
+
                 {/* Table / List of Selected Appliances */}
                 {appliances.length === 0 ? (
                   <div className="py-8 px-4 rounded-xl border border-dashed border-slate-300 bg-slate-50/80 text-center font-poppins text-xs sm:text-sm text-slate-500">
@@ -1073,10 +1185,11 @@ export function SolarCalculator() {
                 ) : (
                   <div className="space-y-2.5">
                     <p className="font-poppins text-[11px] leading-relaxed text-slate-500">
-                      Enter the number of items, each item&apos;s power rating, and how many hours
-                      you use it daily. Select the unit shown on its label; power is converted to
-                      watts for the calculation. For air conditioners, BTU/h and HP describe
-                      cooling capacity, so use the electrical input rating if available.
+                      Enter the number and power rating for each appliance.{" "}
+                      {calculationMode === "known-hours"
+                        ? "Enter the hours used per day; power is converted to watts for the calculation."
+                        : "Appliance hours are disabled in this mode."}{" "}
+                      For air conditioners, BTU/h and HP describe cooling capacity, so use the electrical input rating if available.
                     </p>
                     <div className="hidden sm:grid grid-cols-12 gap-2 sm:gap-3 items-center px-2.5 sm:px-3 border border-transparent text-[11px] font-semibold text-slate-500">
                       <span className="col-span-4 pl-3">Appliance name</span>
@@ -1162,10 +1275,11 @@ export function SolarCalculator() {
                           </label>
                           <input
                             type="number"
-                            min="0.5"
+                            min={calculationMode === "backup-hours" ? 0 : 0.5}
                             max="24"
                             step="0.5"
-                            value={item.hoursPerDay}
+                            value={calculationMode === "backup-hours" ? 0 : item.hoursPerDay}
+                            disabled={calculationMode === "backup-hours"}
                             onChange={(e) =>
                               handleUpdateRow(
                                 item.id,
@@ -1194,27 +1308,29 @@ export function SolarCalculator() {
                 )}
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1 font-poppins">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1.5" htmlFor="desired-backup-hours">
-                      Desired Backup Hours
-                    </label>
-                    <div className="flex items-center gap-2">
-                      <input
-                        id="desired-backup-hours"
-                        type="number"
-                        min="1"
-                        max="24"
-                        step="0.5"
-                        value={desiredBackupHours}
-                        onChange={(e) => {
-                          setHasCalculated(false);
-                          setDesiredBackupHours(Math.max(1, Math.min(24, Number(e.target.value) || 1)))
-                        }}
-                        className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-primary/40 shadow-sm"
-                      />
-                      <span className="text-xs text-slate-500">hours</span>
+                  {calculationMode === "backup-hours" && (
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1.5" htmlFor="desired-backup-hours">
+                        Backup Hours
+                      </label>
+                      <div className="flex items-center gap-2">
+                        <input
+                          id="desired-backup-hours"
+                          type="number"
+                          min="1"
+                          max="24"
+                          step="0.5"
+                          value={desiredBackupHours}
+                          onChange={(e) => {
+                            setHasCalculated(false);
+                            setDesiredBackupHours(Math.max(1, Math.min(24, Number(e.target.value) || 1)))
+                          }}
+                          className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-primary/40 shadow-sm"
+                        />
+                        <span className="text-xs text-slate-500">hours</span>
+                      </div>
                     </div>
-                  </div>
+                  )}
                   <div>
                     <label className="block text-xs font-semibold text-slate-700 mb-1.5" htmlFor="installation-location">
                       Installation Location
@@ -1228,7 +1344,7 @@ export function SolarCalculator() {
                       }}
                       className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-primary/40 shadow-sm"
                     >
-                      {["Lagos", "Abuja", "Port Harcourt", "Kano", "Ibadan", "Enugu", "Other"].map((location) => (
+                      {NIGERIAN_LOCATIONS.map((location) => (
                         <option key={location} value={location}>{location}</option>
                       ))}
                     </select>
@@ -1262,7 +1378,7 @@ export function SolarCalculator() {
                     className="w-full py-4 px-6 rounded-xl bg-gradient-to-r from-secondary via-alternativeO to-secondary text-white font-montserrat font-black text-sm sm:text-base uppercase tracking-wider shadow-lg hover:shadow-xl hover:brightness-105 active:scale-[0.99] transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
                   >
                     <Sparkles className="w-5 h-5 text-amber-200" />
-                    Calculate
+                    Get Recommendation
                   </button>
                 </div>
               </section>
@@ -1289,87 +1405,45 @@ export function SolarCalculator() {
                   </div>
 
                   {/* Performance Summary Cards */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5 sm:gap-4">
+                  <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 sm:gap-4">
                     {/* Metric 1: Peak Load */}
-                    <div className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 border-l-4 border-l-alternativeR shadow-sm flex flex-col justify-between">
+                    <section className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 border-l-4 border-l-alternativeR shadow-sm">
                       <span className="text-[11px] font-montserrat font-bold text-slate-400 uppercase tracking-wider">
-                        PEAK LOAD
+                        LOAD AND INVERTER
                       </span>
-                      <div className="my-2">
-                        <span className="text-2xl sm:text-3xl font-montserrat font-black text-slate-900">
-                          {totals.runningWatts.toLocaleString()}
-                        </span>
-                        <span className="text-sm font-bold text-slate-600 ml-1">W</span>
-                      </div>
-                      <span className="text-[11px] font-poppins text-slate-400">
-                        Running simultaneously
-                      </span>
-                    </div>
+                      <p className="mt-2 font-montserrat text-lg font-extrabold text-slate-900">
+                        Your total load is {totals.runningWatts.toLocaleString()} Watt
+                      </p>
+                      <p className="mt-1 font-poppins text-sm text-slate-700">
+                        Our recommended inverter capacity is{" "}
+                        {totals.recommendedPackage
+                          ? `${totals.recommendedPackage.inverterCapacityKva} kVA`
+                          : "not available in the catalog"}
+                      </p>
+                    </section>
 
-                    {/* Metric 2: Daily Energy */}
-                    <div className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 border-l-4 border-l-secondary shadow-sm flex flex-col justify-between">
+                    <section className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 border-l-4 border-l-secondary shadow-sm">
                       <span className="text-[11px] font-montserrat font-bold text-slate-400 uppercase tracking-wider">
-                        DAILY ENERGY
+                        ENERGY, BATTERY AND SOLAR
                       </span>
-                      <div className="my-2">
-                        <span className="text-2xl sm:text-3xl font-montserrat font-black text-slate-900">
-                          {totals.dailyEnergyKwh.toFixed(2)}
-                        </span>
-                        <span className="text-sm font-bold text-slate-600 ml-1">kWh</span>
-                      </div>
-                      <span className="text-[11px] font-poppins text-slate-400">
-                        Total power needed daily
-                      </span>
-                    </div>
-
-                    {/* Metric 3: Est. Backup Time */}
-                    <div className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 border-l-4 border-l-emerald-500 shadow-sm flex flex-col justify-between">
-                      <span className="text-[11px] font-montserrat font-bold text-slate-400 uppercase tracking-wider">
-                        EST. BACKUP TIME
-                      </span>
-                      <div className="my-2">
-                        <span className="text-xl sm:text-2xl font-montserrat font-black text-emerald-600">
-                          {formatBackupDuration(totals.actualBackupHours, desiredBackupHours)}
-                        </span>
-                      </div>
-                      <span className="text-[11px] font-poppins text-slate-400">
-                        Requested: {desiredBackupHours} hours at peak load
-                      </span>
-                    </div>
-
-                    <div className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 border-l-4 border-l-sky-500 shadow-sm flex flex-col justify-between">
-                      <span className="text-[11px] font-montserrat font-bold text-slate-400 uppercase tracking-wider">
-                        EST. DAILY SOLAR GENERATION
-                      </span>
-                      <div className="my-2">
-                        <span className="text-2xl sm:text-3xl font-montserrat font-black text-slate-900">
-                          {totals.estimatedGenerationKwh.toFixed(1)}
-                        </span>
-                        <span className="text-sm font-bold text-slate-600 ml-1">kWh/day</span>
-                      </div>
-                      <span className="text-[11px] font-poppins text-slate-400">
-                        At {PEAK_SUN_HOURS} peak-sun hours and {PV_PERFORMANCE_RATIO * 100}% performance
-                      </span>
-                    </div>
-
-                    <div className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 border-l-4 border-l-amber-500 shadow-sm flex flex-col justify-between">
-                      <span className="text-[11px] font-montserrat font-bold text-slate-400 uppercase tracking-wider">
-                        EST. BATTERY RECHARGE
-                      </span>
-                      <div className="my-2">
-                        <span className="text-2xl sm:text-3xl font-montserrat font-black text-slate-900">
-                          {Number.isFinite(totals.estimatedRechargeHours)
-                            ? totals.estimatedRechargeHours.toFixed(1)
-                            : "—"}
-                        </span>
-                        <span className="text-sm font-bold text-slate-600 ml-1">hours</span>
-                      </div>
-                      <span className="text-[11px] font-poppins text-slate-400">
-                        {totals.estimatedRechargeHours > PEAK_SUN_HOURS
-                          ? "Exceeds the available peak-sun window"
-                          : "Time to replace estimated nightly battery use"}
-                      </span>
-                    </div>
+                      <p className="mt-2 font-montserrat text-lg font-extrabold text-slate-900">
+                        Your daily energy requirement is {totals.dailyEnergyKwh.toFixed(2)} kWh
+                      </p>
+                      <p className="mt-1 font-poppins text-sm text-slate-700">
+                        {calculationMode === "backup-hours"
+                          ? `Calculated battery requirement for ${desiredBackupHours} hours is `
+                          : "Calculated battery requirement from daily energy is "}
+                        {totals.requiredBatteryCapacityKwh.toFixed(1)} kWh
+                      </p>
+                      <p className="mt-1 font-poppins text-sm text-slate-700">
+                        Our recommended battery is{" "}
+                        {totals.requiredBatteryCapacityKwh.toFixed(1)} kWh
+                      </p>
+                      <p className="mt-1 font-poppins text-sm text-slate-700">
+                        Our recommended solar is{" "}
+                        {totals.requiredSolarCapacityKw.toFixed(2)} kW
+                      </p>
+                    </section>
                   </div>
 
                   <div className={`rounded-xl border p-4 font-poppins text-xs ${
@@ -1475,16 +1549,19 @@ export function SolarCalculator() {
                               </div>
                             </div>
                             <p className="mt-2 font-poppins text-[11px] text-slate-600">
-                              This package gives {formatBackupDuration(option.actualBackupHours, desiredBackupHours)} of backup · Daily PV generation: {option.estimatedGenerationKwh.toFixed(1)} kWh · Battery recharge: {Number.isFinite(option.estimatedRechargeHours) ? `${option.estimatedRechargeHours.toFixed(1)} hours` : "not achievable in available sunlight"}
+                              {calculationMode === "backup-hours" &&
+                                `This package gives ${formatModeBackupDuration(option.actualBackupHours, calculationMode, desiredBackupHours)} of backup · `}
+                              Battery recharge: {Number.isFinite(option.estimatedRechargeHours) ? `${option.estimatedRechargeHours.toFixed(1)} hours` : "not achievable in available sunlight"}
                             </p>
-                            {option.actualBackupHours < desiredBackupHours && (
+                            {calculationMode === "backup-hours" &&
+                              option.actualBackupHours < desiredBackupHours && (
                               <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 font-poppins text-[11px] font-semibold text-amber-800">
                                 WARNING: Battery gives {option.actualBackupHours.toFixed(1)} hrs instead of {desiredBackupHours} hrs requested.
                               </p>
                             )}
-                            {getPackageWarnings(option, totals.dailyEnergyKwh).length > 0 && (
+                            {getPackageWarnings(option).length > 0 && (
                               <ul className="mt-2 list-disc rounded-lg bg-amber-50 px-3 py-2 pl-7 font-poppins text-[11px] text-amber-800">
-                                {getPackageWarnings(option, totals.dailyEnergyKwh)
+                                {getPackageWarnings(option)
                                   .map((warning) => <li key={warning}>WARNING: {warning}</li>)}
                               </ul>
                             )}
@@ -1513,7 +1590,8 @@ export function SolarCalculator() {
                     {totals.alternativePackage ? (
                       <p className="mt-1 font-poppins text-xs text-slate-600">
                         {totals.alternativePackage.product.name} — {formatCurrency(totals.alternativePackage.price)}.
-                        Estimated backup is {formatBackupDuration(totals.alternativePackage.actualBackupHours, desiredBackupHours)}.
+                        {calculationMode === "backup-hours" &&
+                          ` Estimated backup is ${formatModeBackupDuration(totals.alternativePackage.actualBackupHours, calculationMode, desiredBackupHours)}.`}
                       </p>
                     ) : (
                       <p className="mt-1 font-poppins text-xs text-slate-600">
@@ -1532,14 +1610,18 @@ export function SolarCalculator() {
                           <>
                             <p className="mt-1">
                               Compatible option within budget: {totals.budgetAlternative.product.name} — {formatCurrency(totals.budgetAlternative.price)}.
-                              It is estimated to provide {formatBackupDuration(totals.budgetAlternative.actualBackupHours, desiredBackupHours)} at peak load, with {totals.budgetAlternative.solarCapacityKw.toFixed(2)} kWp of PV, {totals.budgetAlternative.estimatedGenerationKwh.toFixed(1)} kWh/day generation, and {Number.isFinite(totals.budgetAlternative.estimatedRechargeHours) ? `${totals.budgetAlternative.estimatedRechargeHours.toFixed(1)} hours` : "more than the available solar window"} to recharge.
+                              {calculationMode === "backup-hours" &&
+                                ` It is estimated to provide ${formatModeBackupDuration(totals.budgetAlternative.actualBackupHours, calculationMode, desiredBackupHours)} at peak load,`}
+                              {` with ${totals.budgetAlternative.solarCapacityKw.toFixed(2)} kWp of PV and ${Number.isFinite(totals.budgetAlternative.estimatedRechargeHours) ? `${totals.budgetAlternative.estimatedRechargeHours.toFixed(1)} hours` : "more than the available solar window"} to recharge.`}
                             </p>
-                            {totals.budgetAlternative.actualBackupHours < desiredBackupHours && (
+                            {calculationMode === "backup-hours" &&
+                              totals.budgetAlternative.actualBackupHours < desiredBackupHours && (
                               <p className="mt-1">
                                 Limitation: this option does not deliver the requested {desiredBackupHours}-hour backup target. The best-value package is the upgrade path; the price difference is {formatCurrency(totals.completeSystemCost - totals.budgetAlternative.price)}.
                               </p>
                             )}
-                            {totals.budgetAlternative.actualBackupHours >= desiredBackupHours && (
+                            {calculationMode === "backup-hours" &&
+                              totals.budgetAlternative.actualBackupHours >= desiredBackupHours && (
                               <p className="mt-1">
                                 Upgrade path: the best-value recommended package is {formatCurrency(totals.completeSystemCost - totals.budgetAlternative.price)} more and provides additional system capacity.
                               </p>

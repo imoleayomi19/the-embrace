@@ -1,8 +1,7 @@
 import { useEffect, useState, type MouseEvent } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { Menu, X, ChevronDown, ShoppingCart } from "lucide-react";
+import { Menu, X, ChevronDown } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
-import { useCart } from "../context/cartStore";
 
 type NavChild = {
   name: string;
@@ -46,6 +45,7 @@ const resourcesGroups: ResourceGroup[] = [
 ];
 // ── Main Navbar ────────────────────────────────────────────────────────────
 
+/*
 function CartControl() {
   const { items, itemCount, removeFromCart } = useCart();
   const [isOpen, setIsOpen] = useState(false);
@@ -129,6 +129,7 @@ function CartControl() {
     </div>
   );
 }
+*/
 
 export function Navbar() {
   const [isScrolled, setIsScrolled] = useState(false);
@@ -455,7 +456,7 @@ export function Navbar() {
           </nav>
 
           <div className="flex flex-shrink-0 items-center gap-2">
-            <CartControl />
+            {/* <CartControl /> */}
             <Link
               to="/contact"
               className="hidden lg:inline-block rounded-sm bg-gradient-to-r from-orange-500 to-amber-500 px-6 py-2.5 font-montserrat text-sm font-semibold uppercase tracking-wide text-white shadow-md transition-all duration-200 hover:-translate-y-0.5 hover:from-orange-600 hover:to-amber-600 hover:shadow-lg"
