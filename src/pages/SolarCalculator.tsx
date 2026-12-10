@@ -1,4 +1,11 @@
-import { useMemo, useRef, useState, type FormEvent } from "react";
+import {
+  useMemo,
+  useRef,
+  useState,
+  type ClipboardEvent,
+  type FormEvent,
+  type KeyboardEvent,
+} from "react";
 import { Helmet } from "react-helmet-async";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -57,7 +64,7 @@ const USAGE_LABELS: Record<Usage, string> = {
 const APPLIANCE_PRESETS: Preset[] = [
   { name: "Fan", watts: 75, usage: "both", dayHours: 3, nightHours: 5, iconKey: "fan" },
   { name: "Bulbs", watts: 15, usage: "night", dayHours: 0, nightHours: 8, iconKey: "bulbs" },
-  { name: "Water Heater", watts: 2000, usage: "both", dayHours: 0.5, nightHours: 0.5, iconKey: "waterHeater" },
+  { name: "Water Heater", watts: 2000, usage: "both", dayHours: 1, nightHours: 1, iconKey: "waterHeater" },
   { name: "Refrigerator", watts: 250, usage: "both", dayHours: 5, nightHours: 5, iconKey: "refrigerator" },
   { name: "Washing Machine", watts: 500, usage: "day", dayHours: 1, nightHours: 0, iconKey: "washingMachine" },
   { name: "Television", watts: 120, usage: "both", dayHours: 2, nightHours: 4, iconKey: "television" },
@@ -67,7 +74,7 @@ const APPLIANCE_PRESETS: Preset[] = [
   { name: "Drone", watts: 100, usage: "day", dayHours: 1, nightHours: 0, iconKey: "drone" },
   { name: "Laptop", watts: 65, usage: "both", dayHours: 6, nightHours: 2, iconKey: "laptop" },
   { name: "Pressure Pump", watts: 750, usage: "day", dayHours: 1, nightHours: 0, iconKey: "pressurePump" },
-  { name: "Microwave", watts: 1200, usage: "night", dayHours: 0, nightHours: 0.5, iconKey: "microwave" },
+  { name: "Microwave", watts: 1200, usage: "night", dayHours: 0, nightHours: 1, iconKey: "microwave" },
   { name: "Water Pump", watts: 1000, usage: "day", dayHours: 1, nightHours: 0, iconKey: "waterPump" },
   { name: "Freezer", watts: 250, usage: "both", dayHours: 6, nightHours: 6, iconKey: "freezer" },
   { name: "Home Theatre", watts: 150, usage: "night", dayHours: 0, nightHours: 4, iconKey: "homeTheatre" },
@@ -544,12 +551,28 @@ function findPreset(name: string): Preset | undefined {
   return APPLIANCE_PRESETS.find((preset) => preset.name.toLowerCase() === name.toLowerCase());
 }
 
-function roundToHalf(value: number): number {
-  return Math.round(value * 2) / 2;
-}
-
 function clampHours(value: number): number {
   return Math.max(0, Math.min(MAX_HOURS_PER_PERIOD, value));
+}
+
+function handleIntegerKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+  if ([".", ",", "e", "E", "+", "-"].includes(event.key)) event.preventDefault();
+}
+
+function handleIntegerPaste(
+  event: ClipboardEvent<HTMLInputElement>,
+  onChange: (value: string) => void
+) {
+  event.preventDefault();
+  const input = event.currentTarget;
+  const start = input.selectionStart ?? input.value.length;
+  const end = input.selectionEnd ?? input.value.length;
+  const pasted = event.clipboardData.getData("text").replace(/\D/g, "");
+  onChange(`${input.value.slice(0, start)}${pasted}${input.value.slice(end)}`);
+}
+
+function clampInteger(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value));
 }
 
 // Hours that actually count, based on the chosen usage.
@@ -568,10 +591,10 @@ function applyUsage(item: Appliance, usage: Usage): Appliance {
   const totalHours = currentTotal > 0 ? currentTotal : presetTotal > 0 ? presetTotal : 4;
 
   if (usage === "day") {
-    return { ...item, usage, dayHours: clampHours(roundToHalf(totalHours)), nightHours: 0 };
+    return { ...item, usage, dayHours: clampHours(Math.round(totalHours)), nightHours: 0 };
   }
   if (usage === "night") {
-    return { ...item, usage, dayHours: 0, nightHours: clampHours(roundToHalf(totalHours)) };
+    return { ...item, usage, dayHours: 0, nightHours: clampHours(Math.round(totalHours)) };
   }
 
   // Both
@@ -579,7 +602,7 @@ function applyUsage(item: Appliance, usage: Usage): Appliance {
   if (preset && preset.dayHours > 0 && preset.nightHours > 0) {
     return { ...item, usage, dayHours: preset.dayHours, nightHours: preset.nightHours };
   }
-  const half = clampHours(Math.max(0.5, roundToHalf(totalHours / 2)));
+  const half = clampHours(Math.max(1, Math.round(totalHours / 2)));
   return { ...item, usage, dayHours: half, nightHours: half };
 }
 
@@ -593,16 +616,21 @@ export function SolarCalculator() {
   const [customerApplication, setCustomerApplication] = useState<"Residential" | "Commercial">("Residential");
   const [installationLocation, setInstallationLocation] = useState<string>("Lagos");
   const [customerBudget, setCustomerBudget] = useState<number | "">("");
+  const [customerBudgetDraft, setCustomerBudgetDraft] = useState<string | null>(null);
   const [cartSuccess, setCartSuccess] = useState<boolean>(false);
 
   // Custom appliance inline modal
   const [showAddCustom, setShowAddCustom] = useState<boolean>(false);
   const [customName, setCustomName] = useState<string>("");
   const [customWatts, setCustomWatts] = useState<number>(150);
+  const [customPowerDraft, setCustomPowerDraft] = useState<string | null>(null);
   const [customPowerUnit, setCustomPowerUnit] = useState<PowerUnit>("W");
   const [customUsage, setCustomUsage] = useState<Usage>("both");
   const [customDayHours, setCustomDayHours] = useState<number>(3);
   const [customNightHours, setCustomNightHours] = useState<number>(3);
+  const [customDayHoursDraft, setCustomDayHoursDraft] = useState<string | null>(null);
+  const [customNightHoursDraft, setCustomNightHoursDraft] = useState<string | null>(null);
+  const [numericDrafts, setNumericDrafts] = useState<Record<string, string>>({});
 
   const step3Ref = useRef<HTMLDivElement>(null);
 
@@ -616,8 +644,31 @@ export function SolarCalculator() {
     let nightWattHours = 0;
 
     appliances.forEach((item) => {
-      const { day, night } = getEffectiveHours(item);
-      const load = item.quantity * item.watts;
+      const quantityDraft = numericDrafts[`${item.id}:quantity`];
+      const wattsDraft = numericDrafts[`${item.id}:watts`];
+      const dayHoursDraft = numericDrafts[`${item.id}:dayHours`];
+      const nightHoursDraft = numericDrafts[`${item.id}:nightHours`];
+      const calculationItem = {
+        ...item,
+        quantity:
+          quantityDraft === undefined
+            ? item.quantity
+            : Number.parseInt(quantityDraft || "0", 10),
+        watts:
+          wattsDraft === undefined
+            ? item.watts
+            : powerToWatts(Number.parseInt(wattsDraft || "0", 10), item.powerUnit),
+        dayHours:
+          dayHoursDraft === undefined
+            ? item.dayHours
+            : Number.parseInt(dayHoursDraft || "0", 10),
+        nightHours:
+          nightHoursDraft === undefined
+            ? item.nightHours
+            : Number.parseInt(nightHoursDraft || "0", 10),
+      };
+      const { day, night } = getEffectiveHours(calculationItem);
+      const load = calculationItem.quantity * calculationItem.watts;
       peakLoadWatts += load;
       if (night > 0) peakNightLoadWatts += load;
       dayWattHours += load * day * DIVERSITY_FACTOR;
@@ -709,13 +760,22 @@ export function SolarCalculator() {
       )
       .sort((a, b) => a.price - b.price)[0];
 
+    const calculationBudget =
+      customerBudgetDraft === null
+        ? customerBudget
+        : customerBudgetDraft === ""
+          ? ""
+          : Number.parseInt(customerBudgetDraft, 10);
     const budgetAlternative =
-      customerBudget !== "" && customerBudget > 0 && recommendedPackage && customerBudget < completeSystemCost
+      calculationBudget !== "" &&
+      calculationBudget > 0 &&
+      recommendedPackage &&
+      calculationBudget < completeSystemCost
         ? inStockOptions
             .filter(
               (option) =>
                 option.inverterCapacityKva >= requiredInverterKva - EPSILON &&
-                option.price <= customerBudget &&
+                option.price <= calculationBudget &&
                 option.price < completeSystemCost &&
                 option.compatibilityFailures.length === 0
             )
@@ -753,7 +813,7 @@ export function SolarCalculator() {
       budgetAlternative,
       budgetAlternativeShortfalls,
     };
-  }, [appliances, customerBudget]);
+  }, [appliances, customerBudget, customerBudgetDraft, numericDrafts]);
 
   // Click to add preset
   function handleAddPreset(preset: Preset) {
@@ -762,7 +822,9 @@ export function SolarCalculator() {
       const existing = prev.find((item) => item.name.toLowerCase() === preset.name.toLowerCase());
       if (existing) {
         return prev.map((item) =>
-          item.id === existing.id ? { ...item, quantity: item.quantity + 1 } : item
+          item.id === existing.id
+            ? { ...item, quantity: Math.min(100, item.quantity + 1) }
+            : item
         );
       }
       return [
@@ -821,11 +883,30 @@ export function SolarCalculator() {
         id: `custom-${Date.now()}`,
         name: customName.trim(),
         quantity: 1,
-        watts: customWatts || 100,
+        watts: customPowerDraft === null
+          ? customWatts
+          : powerToWatts(
+              clampInteger(Number.parseInt(customPowerDraft || "0", 10), 0, 100000),
+              customPowerUnit
+            ),
         powerUnit: customPowerUnit,
         usage: customUsage,
-        dayHours: customUsage === "night" ? 0 : clampHours(customDayHours),
-        nightHours: customUsage === "day" ? 0 : clampHours(customNightHours),
+        dayHours:
+          customUsage === "night"
+            ? 0
+            : clampHours(
+                customDayHoursDraft === null
+                  ? customDayHours
+                  : Number.parseInt(customDayHoursDraft || "0", 10)
+              ),
+        nightHours:
+          customUsage === "day"
+            ? 0
+            : clampHours(
+                customNightHoursDraft === null
+                  ? customNightHours
+                  : Number.parseInt(customNightHoursDraft || "0", 10)
+              ),
         iconKey: "bulb",
       },
     ]);
@@ -838,6 +919,9 @@ export function SolarCalculator() {
   function handleRemoveAppliance(id: string) {
     setHasCalculated(false);
     setAppliances((prev) => prev.filter((item) => item.id !== id));
+    setNumericDrafts((prev) =>
+      Object.fromEntries(Object.entries(prev).filter(([key]) => !key.startsWith(`${id}:`)))
+    );
   }
 
   // Update row in Step 2
@@ -861,8 +945,95 @@ export function SolarCalculator() {
     );
   }
 
+  function handleNumericRowChange(
+    id: string,
+    field: "quantity" | "watts" | "dayHours" | "nightHours",
+    rawValue: string
+  ) {
+    const value = rawValue.replace(/\D/g, "");
+    setHasCalculated(false);
+    setNumericDrafts((prev) => ({ ...prev, [`${id}:${field}`]: value }));
+  }
+
+  function commitNumericRow(
+    id: string,
+    field: "quantity" | "watts" | "dayHours" | "nightHours",
+    min: number,
+    max: number,
+    fallback: number
+  ) {
+    const key = `${id}:${field}`;
+    if (numericDrafts[key] === "") {
+      handleUpdateRow(id, field, 0);
+      return;
+    }
+    setNumericDrafts((prev) => {
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
+    const value = Number.parseInt(numericDrafts[key] ?? String(fallback), 10);
+    handleUpdateRow(id, field, clampInteger(Number.isNaN(value) ? fallback : value, min, max));
+  }
+
+  function handleCustomPowerChange(rawValue: string) {
+    const value = rawValue.replace(/\D/g, "");
+    setCustomPowerDraft(value);
+  }
+
+  function commitCustomPower() {
+    const rawValue =
+      customPowerDraft ?? String(Math.round(wattsToPower(customWatts, customPowerUnit)));
+    const value = Number.parseInt(rawValue || "0", 10);
+    setCustomWatts(
+      powerToWatts(clampInteger(Number.isNaN(value) ? 0 : value, 0, 100000), customPowerUnit)
+    );
+    if (rawValue !== "") setCustomPowerDraft(null);
+  }
+
+  function handleCustomHoursChange(period: "day" | "night", rawValue: string) {
+    const value = rawValue.replace(/\D/g, "");
+    if (period === "day") {
+      setCustomDayHoursDraft(value);
+    } else {
+      setCustomNightHoursDraft(value);
+    }
+  }
+
+  function commitCustomHours(period: "day" | "night") {
+    const draft = period === "day" ? customDayHoursDraft : customNightHoursDraft;
+    const fallback = period === "day" ? customDayHours : customNightHours;
+    const value = Number.parseInt(draft ?? String(fallback), 10);
+    const hours = clampInteger(Number.isNaN(value) ? fallback : value, 0, MAX_HOURS_PER_PERIOD);
+    if (period === "day") {
+      setCustomDayHours(hours);
+      if (draft !== "") setCustomDayHoursDraft(null);
+    } else {
+      setCustomNightHours(hours);
+      if (draft !== "") setCustomNightHoursDraft(null);
+    }
+  }
+
+  function handleCustomerBudgetChange(rawValue: string) {
+    setHasCalculated(false);
+    setCustomerBudgetDraft(rawValue.replace(/\D/g, ""));
+  }
+
+  function commitCustomerBudget() {
+    if (customerBudgetDraft === null) return;
+    setCustomerBudget(
+      customerBudgetDraft === "" ? "" : Number.parseInt(customerBudgetDraft, 10)
+    );
+    if (customerBudgetDraft !== "") setCustomerBudgetDraft(null);
+  }
+
   function handleUpdatePowerUnit(id: string, powerUnit: PowerUnit) {
     setHasCalculated(false);
+    setNumericDrafts((prev) => {
+      const next = { ...prev };
+      delete next[`${id}:watts`];
+      return next;
+    });
     setAppliances((prev) =>
       prev.map((item) => (item.id === id ? { ...item, powerUnit } : item))
     );
@@ -870,6 +1041,12 @@ export function SolarCalculator() {
 
   function handleUpdateUsage(id: string, usage: Usage) {
     setHasCalculated(false);
+    setNumericDrafts((prev) => {
+      const next = { ...prev };
+      delete next[`${id}:dayHours`];
+      delete next[`${id}:nightHours`];
+      return next;
+    });
     setAppliances((prev) => prev.map((item) => (item.id === id ? applyUsage(item, usage) : item)));
   }
 
@@ -1106,14 +1283,20 @@ export function SolarCalculator() {
                         <div>
                           <label className="block text-slate-500 mb-1">Power per item</label>
                           <input
-                            type="number"
-                            min="0.01"
-                            step="any"
-                            required
-                            value={wattsToPower(customWatts, customPowerUnit)}
-                            onChange={(e) =>
-                              setCustomWatts(powerToWatts(Number(e.target.value), customPowerUnit))
+                            type="text"
+                            inputMode="numeric"
+                            pattern="[0-9]*"
+                            autoComplete="off"
+                            min="0"
+                            max="100000"
+                            value={
+                              customPowerDraft ??
+                              String(Math.round(wattsToPower(customWatts, customPowerUnit)))
                             }
+                            onKeyDown={handleIntegerKeyDown}
+                            onPaste={(e) => handleIntegerPaste(e, handleCustomPowerChange)}
+                            onChange={(e) => handleCustomPowerChange(e.target.value)}
+                            onBlur={commitCustomPower}
                             className="w-full px-3 py-2 rounded-lg border border-slate-300 text-slate-800 focus:outline-none focus:ring-2 focus:ring-primary/40 text-xs"
                           />
                         </div>
@@ -1121,7 +1304,11 @@ export function SolarCalculator() {
                           <label className="block text-slate-500 mb-1">Unit of measurement</label>
                           <select
                             value={customPowerUnit}
-                            onChange={(e) => setCustomPowerUnit(e.target.value as PowerUnit)}
+                            onChange={(e) => {
+                              commitCustomPower();
+                              setCustomPowerDraft(null);
+                              setCustomPowerUnit(e.target.value as PowerUnit);
+                            }}
                             className="w-full px-3 py-2 rounded-lg border border-slate-300 text-slate-800 focus:outline-none focus:ring-2 focus:ring-primary/40 text-xs"
                           >
                             <option value="W">Watts (W)</option>
@@ -1133,7 +1320,13 @@ export function SolarCalculator() {
                           <label className="block text-slate-500 mb-1">Usage</label>
                           <select
                             value={customUsage}
-                            onChange={(e) => setCustomUsage(e.target.value as Usage)}
+                            onChange={(e) => {
+                              commitCustomHours("day");
+                              commitCustomHours("night");
+                              setCustomDayHoursDraft(null);
+                              setCustomNightHoursDraft(null);
+                              setCustomUsage(e.target.value as Usage);
+                            }}
                             className="w-full px-3 py-2 rounded-lg border border-slate-300 text-slate-800 focus:outline-none focus:ring-2 focus:ring-primary/40 text-xs"
                           >
                             <option value="day">{USAGE_LABELS.day}</option>
@@ -1144,26 +1337,50 @@ export function SolarCalculator() {
                         <div>
                           <label className="block text-slate-500 mb-1">Day hours</label>
                           <input
-                            type="number"
+                            type="text"
+                            inputMode="numeric"
+                            pattern="[0-9]*"
+                            autoComplete="off"
                             min="0"
                             max={MAX_HOURS_PER_PERIOD}
-                            step="0.5"
                             disabled={customUsage === "night"}
-                            value={customUsage === "night" ? 0 : customDayHours}
-                            onChange={(e) => setCustomDayHours(Number(e.target.value))}
+                            value={
+                              customUsage === "night"
+                                ? "0"
+                                : customDayHoursDraft ?? String(Math.round(customDayHours))
+                            }
+                            onKeyDown={handleIntegerKeyDown}
+                            onPaste={(e) =>
+                              handleIntegerPaste(e, (value) => handleCustomHoursChange("day", value))
+                            }
+                            onChange={(e) => handleCustomHoursChange("day", e.target.value)}
+                            onBlur={() => commitCustomHours("day")}
                             className="w-full px-3 py-2 rounded-lg border border-slate-300 text-slate-800 focus:outline-none focus:ring-2 focus:ring-primary/40 text-xs disabled:bg-slate-100 disabled:text-slate-400"
                           />
                         </div>
                         <div>
                           <label className="block text-slate-500 mb-1">Night hours</label>
                           <input
-                            type="number"
+                            type="text"
+                            inputMode="numeric"
+                            pattern="[0-9]*"
+                            autoComplete="off"
                             min="0"
                             max={MAX_HOURS_PER_PERIOD}
-                            step="0.5"
                             disabled={customUsage === "day"}
-                            value={customUsage === "day" ? 0 : customNightHours}
-                            onChange={(e) => setCustomNightHours(Number(e.target.value))}
+                            value={
+                              customUsage === "day"
+                                ? "0"
+                                : customNightHoursDraft ?? String(Math.round(customNightHours))
+                            }
+                            onKeyDown={handleIntegerKeyDown}
+                            onPaste={(e) =>
+                              handleIntegerPaste(e, (value) =>
+                                handleCustomHoursChange("night", value)
+                              )
+                            }
+                            onChange={(e) => handleCustomHoursChange("night", e.target.value)}
+                            onBlur={() => commitCustomHours("night")}
                             className="w-full px-3 py-2 rounded-lg border border-slate-300 text-slate-800 focus:outline-none focus:ring-2 focus:ring-primary/40 text-xs disabled:bg-slate-100 disabled:text-slate-400"
                           />
                         </div>
@@ -1250,11 +1467,24 @@ export function SolarCalculator() {
                             Number of items
                           </label>
                           <input
-                            type="number"
+                            type="text"
+                            inputMode="numeric"
+                            pattern="[0-9]*"
+                            autoComplete="off"
                             min="1"
-                            value={item.quantity}
+                            max="100"
+                            value={numericDrafts[`${item.id}:quantity`] ?? String(item.quantity)}
+                            onKeyDown={handleIntegerKeyDown}
+                            onPaste={(e) =>
+                              handleIntegerPaste(e, (value) =>
+                                handleNumericRowChange(item.id, "quantity", value)
+                              )
+                            }
                             onChange={(e) =>
-                              handleUpdateRow(item.id, "quantity", Math.max(1, Number(e.target.value)))
+                              handleNumericRowChange(item.id, "quantity", e.target.value)
+                            }
+                            onBlur={() =>
+                              commitNumericRow(item.id, "quantity", 1, 100, item.quantity)
                             }
                             className="w-full bg-white border border-slate-300 rounded-lg px-2 py-1.5 text-center text-slate-800 font-medium focus:outline-none focus:ring-1 focus:ring-primary"
                           />
@@ -1266,12 +1496,33 @@ export function SolarCalculator() {
                             Power per item
                           </label>
                           <input
-                            type="number"
-                            min="0.01"
-                            step="any"
-                            value={wattsToPower(item.watts, item.powerUnit)}
+                            type="text"
+                            inputMode="numeric"
+                            pattern="[0-9]*"
+                            autoComplete="off"
+                            min="0"
+                            max="100000"
+                            value={
+                              numericDrafts[`${item.id}:watts`] ??
+                              String(Math.round(wattsToPower(item.watts, item.powerUnit)))
+                            }
+                            onKeyDown={handleIntegerKeyDown}
+                            onPaste={(e) =>
+                              handleIntegerPaste(e, (value) =>
+                                handleNumericRowChange(item.id, "watts", value)
+                              )
+                            }
                             onChange={(e) =>
-                              handleUpdateRow(item.id, "watts", Math.max(0.01, Number(e.target.value)))
+                              handleNumericRowChange(item.id, "watts", e.target.value)
+                            }
+                            onBlur={() =>
+                              commitNumericRow(
+                                item.id,
+                                "watts",
+                                0,
+                                100000,
+                                Math.round(wattsToPower(item.watts, item.powerUnit))
+                              )
                             }
                             className="w-full bg-white border border-slate-300 rounded-lg px-2 py-1.5 text-center text-slate-800 font-medium focus:outline-none focus:ring-1 focus:ring-primary"
                           />
@@ -1317,13 +1568,37 @@ export function SolarCalculator() {
                             Day hours
                           </label>
                           <input
-                            type="number"
+                            type="text"
+                            inputMode="numeric"
+                            pattern="[0-9]*"
+                            autoComplete="off"
                             min="0"
                             max={MAX_HOURS_PER_PERIOD}
-                            step="0.5"
-                            value={item.usage === "night" ? 0 : item.dayHours}
+                            value={
+                              item.usage === "night"
+                                ? "0"
+                                : numericDrafts[`${item.id}:dayHours`] ??
+                                  String(Math.round(item.dayHours))
+                            }
                             disabled={item.usage === "night"}
-                            onChange={(e) => handleUpdateRow(item.id, "dayHours", e.target.value)}
+                            onKeyDown={handleIntegerKeyDown}
+                            onPaste={(e) =>
+                              handleIntegerPaste(e, (value) =>
+                                handleNumericRowChange(item.id, "dayHours", value)
+                              )
+                            }
+                            onChange={(e) =>
+                              handleNumericRowChange(item.id, "dayHours", e.target.value)
+                            }
+                            onBlur={() =>
+                              commitNumericRow(
+                                item.id,
+                                "dayHours",
+                                0,
+                                MAX_HOURS_PER_PERIOD,
+                                Math.round(item.dayHours)
+                              )
+                            }
                             className="w-full bg-white border border-slate-300 rounded-lg px-2 py-1.5 text-center text-slate-800 font-medium focus:outline-none focus:ring-1 focus:ring-primary disabled:bg-slate-100 disabled:text-slate-400"
                           />
                         </div>
@@ -1334,13 +1609,37 @@ export function SolarCalculator() {
                             Night hours
                           </label>
                           <input
-                            type="number"
+                            type="text"
+                            inputMode="numeric"
+                            pattern="[0-9]*"
+                            autoComplete="off"
                             min="0"
                             max={MAX_HOURS_PER_PERIOD}
-                            step="0.5"
-                            value={item.usage === "day" ? 0 : item.nightHours}
+                            value={
+                              item.usage === "day"
+                                ? "0"
+                                : numericDrafts[`${item.id}:nightHours`] ??
+                                  String(Math.round(item.nightHours))
+                            }
                             disabled={item.usage === "day"}
-                            onChange={(e) => handleUpdateRow(item.id, "nightHours", e.target.value)}
+                            onKeyDown={handleIntegerKeyDown}
+                            onPaste={(e) =>
+                              handleIntegerPaste(e, (value) =>
+                                handleNumericRowChange(item.id, "nightHours", value)
+                              )
+                            }
+                            onChange={(e) =>
+                              handleNumericRowChange(item.id, "nightHours", e.target.value)
+                            }
+                            onBlur={() =>
+                              commitNumericRow(
+                                item.id,
+                                "nightHours",
+                                0,
+                                MAX_HOURS_PER_PERIOD,
+                                Math.round(item.nightHours)
+                              )
+                            }
                             className="w-full bg-white border border-slate-300 rounded-lg px-2 py-1.5 text-center text-slate-800 font-medium focus:outline-none focus:ring-1 focus:ring-primary disabled:bg-slate-100 disabled:text-slate-400"
                           />
                         </div>
@@ -1400,14 +1699,18 @@ export function SolarCalculator() {
                     </label>
                     <input
                       id="customer-budget"
-                      type="number"
+                      type="text"
+                      inputMode="numeric"
+                      pattern="[0-9]*"
+                      autoComplete="off"
                       min="0"
-                      step="10000"
-                      value={customerBudget}
-                      onChange={(e) => {
-                        setHasCalculated(false);
-                        setCustomerBudget(e.target.value === "" ? "" : Math.max(0, Number(e.target.value)))
-                      }}
+                      value={customerBudgetDraft ?? String(customerBudget)}
+                      onKeyDown={handleIntegerKeyDown}
+                      onPaste={(e) =>
+                        handleIntegerPaste(e, handleCustomerBudgetChange)
+                      }
+                      onChange={(e) => handleCustomerBudgetChange(e.target.value)}
+                      onBlur={commitCustomerBudget}
                       placeholder="Optional"
                       className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-primary/40 shadow-sm"
                     />
