@@ -3,6 +3,7 @@ import { Helmet } from "react-helmet-async";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Check,
+  Clock3,
   Plus,
   ShoppingCart,
   MessageCircle,
@@ -342,6 +343,10 @@ type PackageRecommendation = {
 };
 
 type CalculationMode = "known-hours" | "backup-hours";
+type CustomerApplication = "Residential" | "Commercial";
+
+const DEFAULT_BACKUP_HOURS = 8;
+const MAX_STANDARD_BATTERY_CAPACITY_KWH = 35;
 
 function getStorageCapacityKwh(storage: string, batteryVoltage: number): number {
   const capacityPattern = /(?:(\d+(?:\.\d+)?)\s*[x×]\s*)?(\d+(?:\.\d+)?)\s*(Ah|kWh)/gi;
@@ -472,31 +477,6 @@ function getPackageOptions(
   );
 }
 
-function getPackageWarnings(option: PackageOption): string[] {
-  const warnings: string[] = [];
-  const batteryChargingFails =
-    !isBatteryChargingCurrentWithinLimit(
-      option.batteryChargingCurrentA,
-      option.maxBatteryChargingCurrentAmps
-    ) ||
-    option.estimatedRechargeHours > PEAK_SUN_HOURS ||
-    option.compatibilityFailures.some((failure) =>
-      failure.startsWith("PV power cannot cover")
-    );
-  if (batteryChargingFails) {
-    warnings.push("Battery charging exceeds current or available-sunlight limits.");
-  } else {
-    const pvInputFails =
-      option.solarCapacityKw * 1000 > option.maxPvInputWatts ||
-      option.pvInputVoltageV < MPPT_MIN_VOLTAGE ||
-      option.pvInputVoltageV > MPPT_MAX_VOLTAGE ||
-      option.pvInputCurrentA > MAX_PV_INPUT_CURRENT_AMPS;
-    if (pvInputFails) warnings.push("PV array exceeds this inverter's electrical input limits.");
-  }
-
-  return warnings;
-}
-
 function recommendPackages(
   options: PackageOption[],
   requiredInverterKva: number,
@@ -596,7 +576,8 @@ export function SolarCalculator() {
 
   const [hasCalculated, setHasCalculated] = useState<boolean>(false);
   const [calculationMode, setCalculationMode] = useState<CalculationMode>("backup-hours");
-  const [desiredBackupHours, setDesiredBackupHours] = useState<number>(8);
+  const desiredBackupHours = DEFAULT_BACKUP_HOURS;
+  const [customerApplication, setCustomerApplication] = useState<CustomerApplication>("Residential");
   const [installationLocation, setInstallationLocation] = useState<string>("Lagos");
   const [customerBudget, setCustomerBudget] = useState<number | "">("");
   const [cartSuccess, setCartSuccess] = useState<boolean>(false);
@@ -660,12 +641,27 @@ export function SolarCalculator() {
       runningWatts,
       calculationMode === "backup-hours"
     );
-    const recommendations = recommendPackages(
-      packageOptions,
-      requiredInverterKva,
-      requiredSolarCapacityKw,
-      requiredBatteryCapacityKwh
-    );
+    const availableInverterCapacities = [...new Set(
+      packageOptions.map((option) => option.inverterCapacityKva)
+    )].sort((a, b) => a - b);
+    const recommendedInverterCapacityKva =
+      availableInverterCapacities.find((capacity) => capacity >= requiredInverterKva) ?? null;
+    const availableBatteryCapacities = [...new Set(
+      packageOptions
+        .map((option) => option.batteryCapacityKwh)
+        .filter((capacity) => capacity > 0)
+    )].sort((a, b) => a - b);
+    const recommendedBatteryCapacityKwh =
+      availableBatteryCapacities.find((capacity) => capacity >= requiredBatteryCapacityKwh) ?? null;
+    const requiresCustomBattery = requiredBatteryCapacityKwh > MAX_STANDARD_BATTERY_CAPACITY_KWH;
+    const recommendations = requiresCustomBattery
+      ? []
+      : recommendPackages(
+          packageOptions,
+          requiredInverterKva,
+          requiredSolarCapacityKw,
+          requiredBatteryCapacityKwh
+        );
     const recommendedPackage = recommendations[0]?.option;
     const completeSystemCost = recommendedPackage?.configuration.price ?? 0;
     const alternativePackage = recommendedPackage
@@ -707,9 +703,12 @@ export function SolarCalculator() {
     return {
       runningWatts,
       requiredInverterKva,
+      recommendedInverterCapacityKva,
       dailyEnergyKwh,
       requiredSolarEnergyKwh,
       requiredSolarCapacityKw,
+      recommendedBatteryCapacityKwh,
+      requiresCustomBattery,
       recommendedPackage,
       recommendations,
       alternativePackage,
@@ -919,6 +918,13 @@ export function SolarCalculator() {
     `I would like to speak with an engineer to order this system.`
   );
   const whatsappUrl = `https://wa.me/2347061451583?text=${whatsappText}`;
+  const customQuoteMessage =
+    `This load is very high. Our biggest standard package is ${MAX_STANDARD_BATTERY_CAPACITY_KWH} kWh. ` +
+    `For ${desiredBackupHours} hours we recommend 2 x 25 kWh custom setup. ` +
+    "Please contact our team - we are still integrating this option.";
+  const contactUrl = totals.requiresCustomBattery
+    ? `https://wa.me/2347061451583?text=${encodeURIComponent(customQuoteMessage)}`
+    : whatsappUrl;
 
   return (
     <>
@@ -966,6 +972,56 @@ export function SolarCalculator() {
         <div className="px-3 sm:px-6 mt-6 sm:mt-8">
           <div className="max-w-4xl mx-auto bg-white rounded-2xl sm:rounded-3xl shadow-xl overflow-hidden border border-slate-200/80 font-montserrat">
             <div className="p-4 sm:p-7 md:p-9 space-y-10 sm:space-y-12">
+              <section
+                aria-labelledby="calculation-mode-heading"
+                className="rounded-2xl border-2 border-amber-300 bg-amber-50 p-4 shadow-sm sm:p-5"
+              >
+                <h2
+                  id="calculation-mode-heading"
+                  className="flex items-center gap-2 font-montserrat text-base font-extrabold text-amber-950 sm:text-lg"
+                >
+                  <Clock3 className="h-5 w-5 shrink-0 text-amber-700" />
+                  Calculation Mode
+                </h2>
+                <fieldset className="mt-3">
+                  <legend className="sr-only">Choose how to calculate energy use</legend>
+                  <div className="flex flex-col gap-3 sm:flex-row sm:gap-6">
+                    <label className="inline-flex cursor-pointer items-start gap-2 font-poppins text-sm font-semibold text-slate-800">
+                      <input
+                        type="radio"
+                        name="calculation-mode"
+                        value="known-hours"
+                        checked={calculationMode === "known-hours"}
+                        onChange={() => handleCalculationModeChange("known-hours")}
+                        className="mt-0.5 accent-amber-700"
+                      />
+                      <span>
+                        I know my hours
+                        <span className="mt-0.5 block text-xs font-normal text-slate-600">
+                          Enter daily hours for each appliance.
+                        </span>
+                      </span>
+                    </label>
+                    <label className="inline-flex cursor-pointer items-start gap-2 font-poppins text-sm font-semibold text-slate-800">
+                      <input
+                        type="radio"
+                        name="calculation-mode"
+                        value="backup-hours"
+                        checked={calculationMode === "backup-hours"}
+                        onChange={() => handleCalculationModeChange("backup-hours")}
+                        className="mt-0.5 accent-amber-700"
+                      />
+                      <span>
+                        Use default 8 hours backup
+                        <span className="mt-0.5 block text-xs font-normal text-slate-600">
+                          Uses an 8-hour backup target automatically.
+                        </span>
+                      </span>
+                    </label>
+                  </div>
+                </fieldset>
+              </section>
+
               {/* ========================================================================= */}
               {/* STEP 1: APPLIANCE SELECTION GRID */}
               {/* ========================================================================= */}
@@ -1146,31 +1202,6 @@ export function SolarCalculator() {
                   </h2>
                 </div>
 
-                <fieldset className="rounded-xl border border-slate-200 bg-slate-50 p-3 font-poppins text-xs">
-                  <legend className="px-1 font-semibold text-slate-700">Calculation mode</legend>
-                  <div className="flex flex-col gap-2 sm:flex-row sm:gap-6">
-                    <label className="inline-flex items-center gap-2">
-                      <input
-                        type="radio"
-                        name="calculation-mode"
-                        value="known-hours"
-                        checked={calculationMode === "known-hours"}
-                        onChange={() => handleCalculationModeChange("known-hours")}
-                      />
-                      I know my hours
-                    </label>
-                    <label className="inline-flex items-center gap-2">
-                      <input
-                        type="radio"
-                        name="calculation-mode"
-                        value="backup-hours"
-                        checked={calculationMode === "backup-hours"}
-                        onChange={() => handleCalculationModeChange("backup-hours")}
-                      />
-                      Use default 8 hours backup
-                    </label>
-                  </div>
-                </fieldset>
                 {calculationMode === "backup-hours" && (
                   <p className="rounded-lg bg-sky-50 px-3 py-2 font-poppins text-xs text-sky-800">
                     You selected {desiredBackupHours} hours backup. Appliance hours are not needed.
@@ -1307,30 +1338,7 @@ export function SolarCalculator() {
                   </div>
                 )}
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1 font-poppins">
-                  {calculationMode === "backup-hours" && (
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-700 mb-1.5" htmlFor="desired-backup-hours">
-                        Backup Hours
-                      </label>
-                      <div className="flex items-center gap-2">
-                        <input
-                          id="desired-backup-hours"
-                          type="number"
-                          min="1"
-                          max="24"
-                          step="0.5"
-                          value={desiredBackupHours}
-                          onChange={(e) => {
-                            setHasCalculated(false);
-                            setDesiredBackupHours(Math.max(1, Math.min(24, Number(e.target.value) || 1)))
-                          }}
-                          className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-primary/40 shadow-sm"
-                        />
-                        <span className="text-xs text-slate-500">hours</span>
-                      </div>
-                    </div>
-                  )}
+                <div className="grid grid-cols-1 gap-4 pt-1 font-poppins sm:grid-cols-2">
                   <div>
                     <label className="block text-xs font-semibold text-slate-700 mb-1.5" htmlFor="installation-location">
                       Installation Location
@@ -1347,6 +1355,20 @@ export function SolarCalculator() {
                       {NIGERIAN_LOCATIONS.map((location) => (
                         <option key={location} value={location}>{location}</option>
                       ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1.5" htmlFor="customer-application">
+                      Application
+                    </label>
+                    <select
+                      id="customer-application"
+                      value={customerApplication}
+                      onChange={(e) => setCustomerApplication(e.target.value as CustomerApplication)}
+                      className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-primary/40 shadow-sm"
+                    >
+                      <option value="Residential">Residential</option>
+                      <option value="Commercial">Commercial</option>
                     </select>
                   </div>
                   <div>
@@ -1386,7 +1408,7 @@ export function SolarCalculator() {
               {/* ========================================================================= */}
               {/* STEP 3: REVIEW PERFORMANCE & CHECKOUT */}
               {/* ========================================================================= */}
-              {hasCalculated && appliances.length > 0 ? (
+              {(hasCalculated || appliances.length > 0) ? (
                 <section
                   ref={step3Ref}
                   aria-labelledby="step-3-heading"
@@ -1405,9 +1427,9 @@ export function SolarCalculator() {
                   </div>
 
                   {/* Performance Summary Cards */}
-                  <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 sm:gap-4">
+                  <div className="grid grid-cols-1 gap-3.5 sm:gap-4 lg:grid-cols-3">
                     {/* Metric 1: Peak Load */}
-                    <section className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 border-l-4 border-l-alternativeR shadow-sm">
+                    <section className="rounded-xl border border-slate-200 border-l-4 border-l-red-500 bg-white p-4 shadow-sm sm:p-5">
                       <span className="text-[11px] font-montserrat font-bold text-slate-400 uppercase tracking-wider">
                         LOAD AND INVERTER
                       </span>
@@ -1416,15 +1438,20 @@ export function SolarCalculator() {
                       </p>
                       <p className="mt-1 font-poppins text-sm text-slate-700">
                         Our recommended inverter capacity is{" "}
-                        {totals.recommendedPackage
-                          ? `${totals.recommendedPackage.inverterCapacityKva} kVA`
+                        {totals.recommendedInverterCapacityKva !== null
+                          ? <strong className="text-lg font-extrabold text-slate-900">{totals.recommendedInverterCapacityKva} kVA</strong>
                           : "not available in the catalog"}
                       </p>
+                      {customerApplication === "Residential" && totals.runningWatts > 2000 && (
+                        <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 font-poppins text-xs font-semibold text-amber-900">
+                          {totals.runningWatts.toLocaleString()}W is high for residential. Are you running 2 ACs + other heavy loads together?
+                        </p>
+                      )}
                     </section>
 
-                    <section className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 border-l-4 border-l-secondary shadow-sm">
+                    <section className="rounded-xl border border-slate-200 border-l-4 border-l-blue-600 bg-white p-4 shadow-sm sm:p-5">
                       <span className="text-[11px] font-montserrat font-bold text-slate-400 uppercase tracking-wider">
-                        ENERGY, BATTERY AND SOLAR
+                        BATTERY
                       </span>
                       <p className="mt-2 font-montserrat text-lg font-extrabold text-slate-900">
                         Your daily energy requirement is {totals.dailyEnergyKwh.toFixed(2)} kWh
@@ -1437,54 +1464,43 @@ export function SolarCalculator() {
                       </p>
                       <p className="mt-1 font-poppins text-sm text-slate-700">
                         Our recommended battery is{" "}
-                        {totals.requiredBatteryCapacityKwh.toFixed(1)} kWh
+                        <strong className="text-lg font-extrabold text-slate-900">
+                          {totals.requiresCustomBattery
+                            ? "2 x 25 kWh custom setup"
+                            : totals.recommendedBatteryCapacityKwh !== null
+                              ? `${totals.recommendedBatteryCapacityKwh.toFixed(1)} kWh`
+                              : "contact us for a custom quote"}
+                        </strong>
                       </p>
+                      {totals.requiresCustomBattery && (
+                        <p className="mt-2 font-poppins text-xs text-slate-600">
+                          Our biggest standard package is {MAX_STANDARD_BATTERY_CAPACITY_KWH} kWh.
+                        </p>
+                      )}
+                    </section>
+
+                    <section className="rounded-xl border border-slate-200 border-l-4 border-l-amber-500 bg-white p-4 shadow-sm sm:p-5">
+                      <span className="text-[11px] font-montserrat font-bold text-slate-400 uppercase tracking-wider">
+                        SOLAR
+                      </span>
                       <p className="mt-1 font-poppins text-sm text-slate-700">
                         Our recommended solar is{" "}
-                        {totals.requiredSolarCapacityKw.toFixed(2)} kW
+                        <strong className="text-lg font-extrabold text-slate-900">
+                          {totals.requiredSolarCapacityKw.toFixed(2)} kW
+                        </strong>
                       </p>
+                      {totals.recommendedPackage?.configuration.panels && (
+                        <p className="mt-2 font-poppins text-sm text-slate-700">
+                          Recommended panels:{" "}
+                          <strong className="font-bold text-slate-900">
+                            {totals.recommendedPackage.configuration.panels}
+                            {totals.recommendedPackage.configuration.panelBrand
+                              ? ` ${totals.recommendedPackage.configuration.panelBrand}`
+                              : ""}
+                          </strong>
+                        </p>
+                      )}
                     </section>
-                  </div>
-
-                  <div className={`rounded-xl border p-4 font-poppins text-xs ${
-                    totals.recommendedPackage
-                      ? "border-emerald-200 bg-emerald-50 text-emerald-900"
-                      : "border-red-200 bg-red-50 text-red-900"
-                  }`}>
-                    <strong className="font-montserrat uppercase tracking-wide">
-                      Inverter peak-load validation: {totals.recommendedPackage ? "PASS" : "FAIL"}
-                    </strong>
-                    {totals.recommendedPackage ? (
-                      <p className="mt-1">
-                        The selected inverter can handle the calculated {totals.runningWatts.toLocaleString()} W peak load. Backup shortfalls and PV/charging limits are shown as warnings and individual checks below.
-                      </p>
-                    ) : (
-                      <ul className="mt-1 list-disc pl-5">
-                        {totals.validationFailures.map((failure) => <li key={failure}>{failure}</li>)}
-                      </ul>
-                    )}
-                    <p className="mt-2 text-[11px]">
-                      MPPT Voltage: PASS - Within 120-450V range
-                    </p>
-                    {totals.validationPackage && (
-                      <ul className="mt-1 grid grid-cols-1 gap-1 text-[11px] sm:grid-cols-2">
-                        <li>
-                          • Max PV input ({totals.validationPackage.maxPvInputWatts} W): {totals.validationPackage.solarCapacityKw * 1000 <= totals.validationPackage.maxPvInputWatts ? "PASS" : "FAIL"}
-                        </li>
-                        <li>
-                          • MPPT ({MPPT_MIN_VOLTAGE}-{MPPT_MAX_VOLTAGE} V): {totals.validationPackage.pvInputVoltageV.toFixed(0)} V — {totals.validationPackage.pvInputVoltageV >= MPPT_MIN_VOLTAGE && totals.validationPackage.pvInputVoltageV <= MPPT_MAX_VOLTAGE ? "PASS" : "FAIL"}
-                        </li>
-                        <li>
-                          • PV input current ({MAX_PV_INPUT_CURRENT_AMPS} A max): {totals.validationPackage.pvInputCurrentA.toFixed(1)} A — {totals.validationPackage.pvInputCurrentA <= MAX_PV_INPUT_CURRENT_AMPS ? "PASS" : "FAIL"}
-                        </li>
-                        <li>
-                          • Battery charging current ({totals.validationPackage.maxBatteryChargingCurrentAmps} A max): {totals.validationPackage.batteryChargingCurrentA.toFixed(1)} A — {isBatteryChargingCurrentWithinLimit(totals.validationPackage.batteryChargingCurrentA, totals.validationPackage.maxBatteryChargingCurrentAmps) ? "PASS" : "FAIL"}
-                        </li>
-                        <li className="sm:col-span-2">
-                          • Battery manufacturer charging limit: {isBatteryChargingCurrentWithinLimit(totals.validationPackage.batteryChargingCurrentA, totals.validationPackage.maxBatteryChargingCurrentAmps) ? `PASS (${totals.validationPackage.maxBatteryChargingCurrentAmps} A default applied)` : `FAIL (${totals.validationPackage.maxBatteryChargingCurrentAmps} A default applied)`}
-                        </li>
-                      </ul>
-                    )}
                   </div>
 
                   {/* Recommended System Configuration Header */}
@@ -1516,9 +1532,6 @@ export function SolarCalculator() {
                                   {option.product.tagline}
                                 </p>
                               </div>
-                              <span className="inline-flex w-fit shrink-0 items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-1 font-poppins text-[11px] font-semibold text-emerald-700">
-                                <Check className="h-3 w-3" /> Inverter handles peak load
-                              </span>
                             </div>
                             <div className="mt-3 grid grid-cols-2 gap-3 border-t border-slate-200 pt-3 text-xs sm:grid-cols-4">
                               <div>
@@ -1558,12 +1571,6 @@ export function SolarCalculator() {
                               <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 font-poppins text-[11px] font-semibold text-amber-800">
                                 WARNING: Battery gives {option.actualBackupHours.toFixed(1)} hrs instead of {desiredBackupHours} hrs requested.
                               </p>
-                            )}
-                            {getPackageWarnings(option).length > 0 && (
-                              <ul className="mt-2 list-disc rounded-lg bg-amber-50 px-3 py-2 pl-7 font-poppins text-[11px] text-amber-800">
-                                {getPackageWarnings(option)
-                                  .map((warning) => <li key={warning}>WARNING: {warning}</li>)}
-                              </ul>
                             )}
                             <Link
                               to={`/shop/${option.product.slug}`}
@@ -1659,13 +1666,13 @@ export function SolarCalculator() {
                     </button>
 
                     <a
-                      href={whatsappUrl}
+                      href={contactUrl}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="w-full py-3.5 px-6 rounded-xl bg-[#25D366] hover:bg-[#20ba59] text-white font-montserrat font-bold text-sm sm:text-base tracking-wide flex items-center justify-center gap-2.5 shadow-md hover:shadow-lg transition-all active:scale-[0.99]"
                     >
                       <MessageCircle className="w-5 h-5 fill-current" />
-                      Enquire via WhatsApp
+                      {totals.requiresCustomBattery ? "Contact Us for Custom Quote" : "Contact Us"}
                     </a>
                   </div>
 
@@ -1689,7 +1696,7 @@ export function SolarCalculator() {
                   role="status"
                   className="rounded-xl border border-dashed border-slate-300 bg-slate-50/80 px-4 py-6 text-center font-poppins text-sm text-slate-600"
                 >
-                  Add your appliances and click CALCULATE to see packages
+                  Add appliances to see live recommendations
                 </p>
               )}
             </div>
