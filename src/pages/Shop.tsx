@@ -28,9 +28,9 @@ const HERO_PRODUCTS = ["4KW", "6KW", "8KW", "12KW"].flatMap((powerSize) =>
     .slice(0, 3)
 );
 const HERO_SLIDES = [
-  "/residential-solar-service.webp",
-  "/commercial-solar-service.webp",
-  "/services-roof-project.webp",
+  "/shop-slide.webp",
+  "/shop-slide (2).webp",
+  "/shop.png",
 ];
 
 function Hero() {
@@ -67,25 +67,9 @@ function Hero() {
             className="absolute inset-0 h-full w-full object-cover"
             draggable={false}
           />
-          <div className="absolute inset-0 bg-gradient-to-r from-[#0A2540]/95 via-[#0A2540]/70 to-[#0A2540]/10" />
+          <div className="absolute inset-0 bg-gradient-to-t from-black/20 to-transparent" />
         </div>
       ))}
-
-      <div className="relative z-10 mx-auto flex h-full max-w-[1200px] items-center px-5 sm:px-8">
-        <div className="max-w-[720px]">
-          <p className="font-montserrat text-xs font-bold uppercase tracking-[0.2em] text-[#D97706]">
-            — Complete hybrid packages
-          </p>
-          <h1 className="mt-4 font-montserrat text-[32px] font-extrabold uppercase leading-[1.08] tracking-tight text-white md:text-[48px]">
-            <span className="block">Choose your</span>
-            <span className="block">power system</span>
-          </h1>
-          <p className="mt-5 max-w-[650px] font-poppins text-base leading-7 text-slate-100">
-            Each package is a complete hybrid system with installation included. Filter by application,
-            brand or power size, then open a system to compare its configurations and prices.
-          </p>
-        </div>
-      </div>
 
       <button
         type="button"
@@ -649,6 +633,24 @@ function Catalog({
   return (
     <main className="min-h-screen bg-slate-50">
       <Hero />
+
+      {/* Moved from Hero - now above Filters + Products */}
+      <section className="bg-white px-4 pb-2 pt-10 sm:px-8" aria-label="Choose your power system">
+        <div className="mx-auto max-w-[1200px]">
+          <p className="font-montserrat text-xs font-bold uppercase tracking-[0.2em] text-[#D97706]">
+            — Complete hybrid packages
+          </p>
+          <h1 className="mt-4 font-montserrat text-[32px] font-extrabold uppercase leading-[1.08] tracking-tight text-[#0A2540] md:text-[48px]">
+            <span className="block">Choose your</span>
+            <span className="block">power system</span>
+          </h1>
+          <p className="mt-5 max-w-[650px] font-poppins text-base leading-7 text-slate-600">
+            Each package is a complete hybrid system with installation included. Filter by application,
+            brand or power size, then open a system to compare its configurations and prices.
+          </p>
+        </div>
+      </section>
+
       <section className="bg-white px-4 py-10" aria-label="Shop filters and featured products">
         <div className="mx-auto grid max-w-[1200px] gap-6 lg:grid-cols-[280px_minmax(0,1fr)] lg:items-center">
           <ProductFilters
@@ -665,19 +667,6 @@ function Catalog({
       </section>
       {/* <Recommender /> */}
       <section id="products" className="mx-auto max-w-7xl scroll-mt-24 px-4 py-14 md:py-20">
-        {/* <div className="max-w-3xl">
-          <div className="flex items-center gap-3">
-            <span className="h-px w-8 bg-secondary/70" aria-hidden="true" />
-            <p className="font-montserrat text-sm font-medium text-secondary">Complete hybrid packages</p>
-          </div>
-          <h2 className="mt-4 font-montserrat text-3xl font-bold tracking-tight text-primary sm:text-4xl md:text-5xl">
-            Choose your power system
-          </h2>
-          <p className="mt-5 max-w-2xl font-poppins text-base leading-7 text-slate-500">
-            Each package is a complete hybrid system with installation included. Filter by application,
-            brand or power size, then open a system to compare its configurations and prices.
-          </p>
-        </div> */}
         <div className="mt-8">
           {visibleProducts.length === 0 ? (
             <div className="rounded-lg border border-slate-200 bg-white px-6 py-12 text-center">
