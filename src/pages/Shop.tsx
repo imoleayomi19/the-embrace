@@ -560,7 +560,7 @@ function ProductFilters({
   const selectClass = "h-12 w-full appearance-none rounded border border-slate-200 bg-white px-4 pr-10 font-montserrat text-xs font-semibold text-slate-700 outline-none focus:border-secondary focus:ring-2 focus:ring-secondary/20";
   const filters = [
     { label: "Application", value: application, setter: setApplication, options: ["All", "Residential", "Commercial / Industrial"] },
-    { label: "Brand", value: brand, setter: setBrand, options: ["All", "IVEM", "IVPM", "IVGM", "DEYE Low Voltage (DXLV)", "DEYE High Voltage (DXHV)", "FLEX"] },
+    { label: "Brand", value: brand, setter: setBrand, options: ["All", "IVEM", "SMS", "IVPM", "IVGM", "DEYE Low Voltage (DXLV)", "DEYE High Voltage (DXHV)", "FLEX"] },
     { label: "Power Size", value: powerSize, setter: setPowerSize, options: ["All", ...new Set(shopProducts.map((product) => product.powerSize))] },
   ];
 

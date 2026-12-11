@@ -136,7 +136,149 @@ function product(
   };
 }
 
+type SmsPanelOption = {
+  quantity: number;
+  watts: number;
+};
+
+const smsPanelPremiums: Record<number, Record<number, number>> = {
+  1: { 620: 310000 },
+  3: { 585: 520000, 620: 590000, 650: 650000 },
+  4: { 585: 730000, 590: 780000, 620: 830000, 630: 840000, 635: 850000, 640: 890000, 650: 910000 },
+  6: { 585: 1070000, 590: 1130000, 620: 1210000, 630: 1230000, 635: 1240000, 640: 1280000, 650: 1310000 },
+  8: { 585: 1320000, 590: 1420000, 620: 1510000, 630: 1540000, 635: 1560000, 640: 1610000, 650: 1660000 },
+  9: { 585: 1450000, 590: 1560000, 620: 1680000, 630: 1710000, 635: 1760000, 640: 1780000, 650: 1820000 },
+};
+
+const smsStandardPanels = [585, 590, 620, 630, 635, 640, 650];
+const smsSolarOptions = (...groups: Array<[number, number[]]>): SmsPanelOption[] =>
+  groups.flatMap(([quantity, watts]) => watts.map((panelWattage) => ({ quantity, watts: panelWattage })));
+
+const smsProducts: SolarProduct[] = [
+  {
+    power: "1.2", family: "SMART MINI", familyCode: "SM", batteryKwh: 2.56, withoutSolarPrice: 580000,
+    panels: smsSolarOptions([1, [620]]),
+  },
+  {
+    power: "2.5", family: "SMART MINI", familyCode: "SM", batteryKwh: 2.56, withoutSolarPrice: 780000,
+    panels: smsSolarOptions([3, [585, 620, 650]]),
+  },
+  {
+    power: "2.5", family: "SMART WAVE", familyCode: "SW", batteryKwh: 3.84, withoutSolarPrice: 840000,
+    panels: smsSolarOptions([3, [585, 620, 650]]),
+  },
+  {
+    power: "3.6", family: "SMART LITE", familyCode: "SL", batteryKwh: 5, withoutSolarPrice: 1620000,
+    panels: smsSolarOptions([4, smsStandardPanels], [6, smsStandardPanels], [8, smsStandardPanels], [9, [585, 590]]),
+  },
+  {
+    power: "3.6", family: "DUAL LITE", familyCode: "DL", batteryKwh: 10, withoutSolarPrice: 2790000,
+    panels: smsSolarOptions([6, smsStandardPanels], [8, [585, 590, 620]], [9, [590, 620]]),
+  },
+  {
+    power: "3.6", family: "SMART CORE", familyCode: "SC", batteryKwh: 7.6, withoutSolarPrice: 1810000,
+    panels: smsSolarOptions([6, smsStandardPanels], [8, [585, 590]]),
+  },
+  {
+    power: "3.6", family: "DUAL CORE", familyCode: "DC", batteryKwh: 15.2, withoutSolarPrice: 3160000,
+    panels: smsSolarOptions([6, smsStandardPanels], [8, [585, 590]]),
+  },
+  {
+    power: "4.2", family: "SMART LITE", familyCode: "SL", batteryKwh: 5, withoutSolarPrice: 1700000,
+    panels: smsSolarOptions([4, smsStandardPanels], [6, smsStandardPanels]),
+  },
+  {
+    power: "4.2", family: "SMART CORE", familyCode: "SC", batteryKwh: 7.6, withoutSolarPrice: 1880000,
+    panels: smsSolarOptions([6, smsStandardPanels], [8, [585, 590]]),
+  },
+  {
+    power: "4.2", family: "DUAL LITE", familyCode: "DL", batteryKwh: 10, withoutSolarPrice: 2870000,
+    panels: smsSolarOptions([6, smsStandardPanels], [8, smsStandardPanels], [9, [585, 590, 620]]),
+  },
+  {
+    power: "4.2", family: "DUAL CORE", familyCode: "DC", batteryKwh: 15.2, withoutSolarPrice: 3230000,
+    panels: smsSolarOptions([6, smsStandardPanels], [8, [585, 590]]),
+  },
+  {
+    power: "5", family: "SMART LITE", familyCode: "SL", batteryKwh: 5, withoutSolarPrice: 1760000,
+    panels: smsSolarOptions([6, smsStandardPanels], [8, smsStandardPanels], [9, [585, 590, 620, 630, 640, 650]]),
+  },
+  {
+    power: "5", family: "SMART CORE", familyCode: "SC", batteryKwh: 7.6, withoutSolarPrice: 1940000,
+    panels: smsSolarOptions([6, smsStandardPanels], [8, [585, 590]]),
+  },
+  {
+    power: "5", family: "DUAL LITE", familyCode: "DL", batteryKwh: 10, withoutSolarPrice: 2900000,
+    panels: smsSolarOptions([6, smsStandardPanels], [8, smsStandardPanels], [9, [585, 590, 620, 630, 640]]),
+  },
+  {
+    power: "5", family: "DUAL CORE", familyCode: "DC", batteryKwh: 15.2, withoutSolarPrice: 3260000,
+    panels: smsSolarOptions([6, smsStandardPanels], [8, [585, 590]]),
+  },
+  {
+    power: "6.5", family: "SMART CORE", familyCode: "SC", batteryKwh: 7.6, withoutSolarPrice: 1990000,
+    panels: smsSolarOptions([6, smsStandardPanels], [8, [585, 590]]),
+  },
+  {
+    power: "6.5", family: "DUAL CORE", familyCode: "DC", batteryKwh: 15.2, withoutSolarPrice: 3310000,
+    panels: smsSolarOptions([6, smsStandardPanels], [8, [585, 590]]),
+  },
+  {
+    power: "6.5", family: "SMART PLUS", familyCode: "SP", batteryKwh: 10, withoutSolarPrice: 2590000,
+    panels: smsSolarOptions([6, smsStandardPanels], [8, [585, 590]]),
+  },
+  {
+    power: "6.5", family: "DUAL PLUS", familyCode: "DP", batteryKwh: 20, withoutSolarPrice: 4510000,
+    panels: smsSolarOptions([6, smsStandardPanels], [8, [585, 590]]),
+  },
+  {
+    power: "10.2", family: "SMART PLUS", familyCode: "SP", batteryKwh: 10, withoutSolarPrice: 2910000,
+    panels: smsSolarOptions([6, smsStandardPanels], [8, [585, 590]]),
+  },
+].map((definition, index) => {
+  const slug = `sms-${definition.power.replace(".", "-")}-${definition.family.toLowerCase().replace(/ /g, "-")}`;
+  const battery = `${definition.batteryKwh}kWh Lithium Battery`;
+  const configurations = definition.panels.map(({ quantity, watts }) => {
+    const premium = smsPanelPremiums[quantity]?.[watts];
+    if (premium === undefined) {
+      throw new Error(`Missing SMS panel price for ${quantity} x ${watts}W`);
+    }
+
+    const solarCapacity = (quantity * watts) / 1000;
+    const solarCode = solarCapacity.toFixed(2).replace(".", "k");
+    const code = `SMS-${definition.power}-${definition.familyCode}-${solarCode}`;
+
+    return {
+      id: code,
+      code,
+      solar: `${solarCapacity.toFixed(2)} kWp`,
+      panels: `${quantity} x ${watts}W`,
+      panelBrand: watts === 585 ? "Solar Space" : "Jinko",
+      battery,
+      price: definition.withoutSolarPrice + premium,
+      storage: `${definition.batteryKwh}kWh LiFePO4 (Lithium)`,
+    };
+  });
+
+  const name = `SMS-${definition.power} ${definition.family}`;
+  const tagline = `${definition.power}kVA SMS hybrid inverter with ${definition.batteryKwh}kWh lithium storage.`;
+
+  return product(
+    300 + index,
+    name,
+    slug,
+    "Residential",
+    "SMS",
+    `${definition.power}KW`,
+    definition.withoutSolarPrice,
+    tagline,
+    configurations,
+    { withoutSolarPrice: definition.withoutSolarPrice, systemStorage: battery, systemBadge: "SMS system" }
+  );
+});
+
 export const shopProducts: SolarProduct[] = [
+  ...smsProducts,
   product(202, "IVEM-4 CLASSIC LITE", "ivem-4-classic-lite", "Residential", "IVEM", "4KW", 1850000, "4kVA hybrid inverter with dependable solar backup power.", [
     { id: "CLite-2K36", code: "CLite-2K36", solar: "2.36 kWp", panels: "4 x 590W", panelBrand: "Jinko", battery: "2 x 240Ah Tubular Batteries", price: 1850000, storage: "2 x 240Ah Tubular Batteries" },
     { id: "CLite-2K48", code: "CLite-2K48", solar: "2.48 kWp", panels: "4 x 620W", panelBrand: "Jinko", battery: "2 x 240Ah Tubular Batteries", price: 1900000, storage: "2 x 240Ah Tubular Batteries" },
