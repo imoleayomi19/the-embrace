@@ -1,5 +1,5 @@
 import { useMemo, useState, useEffect, useLayoutEffect, useRef } from "react";
-import { ArrowLeft, Check, ChevronLeft, ChevronRight } from "lucide-react";
+import { ArrowLeft, Check, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { getShopProduct, shopProducts, type SolarProduct } from "../data/shopProducts";
 
@@ -27,113 +27,175 @@ const HERO_PRODUCTS = ["4KW", "6KW", "8KW", "12KW"].flatMap((powerSize) =>
     .filter((product) => product.brand === "IVEM" && product.powerSize === powerSize)
     .slice(0, 3)
 );
-const HERO_TRACK_PRODUCTS = [
-  ...HERO_PRODUCTS.slice(-2),
-  ...HERO_PRODUCTS,
-  ...HERO_PRODUCTS.slice(0, 2),
+const HERO_SLIDES = [
+  "/residential-solar-service.webp",
+  "/commercial-solar-service.webp",
+  "/services-roof-project.webp",
 ];
 
 function Hero() {
-  const [position, setPosition] = useState(2);
-  const [visibleCount, setVisibleCount] = useState(3);
-  const [transitionEnabled, setTransitionEnabled] = useState(true);
-  const currentIndex = (position - 2 + HERO_PRODUCTS.length) % HERO_PRODUCTS.length;
-
-  useEffect(() => {
-    const mobileQuery = window.matchMedia("(max-width: 767px)");
-    const updateVisibleCount = () => setVisibleCount(mobileQuery.matches ? 1 : 3);
-
-    updateVisibleCount();
-    mobileQuery.addEventListener("change", updateVisibleCount);
-    return () => mobileQuery.removeEventListener("change", updateVisibleCount);
-  }, []);
+  const [activeSlide, setActiveSlide] = useState(0);
 
   useEffect(() => {
     const interval = window.setInterval(() => {
-      setPosition((previous) => previous + 1);
-    }, 4000);
+      setActiveSlide((current) => (current + 1) % HERO_SLIDES.length);
+    }, 5000);
 
     return () => window.clearInterval(interval);
   }, []);
 
-  const normalizeLoopPosition = () => {
-    if (position === HERO_PRODUCTS.length + 2 || position === 1) {
-      setTransitionEnabled(false);
-      setPosition(position === 1 ? HERO_PRODUCTS.length + 1 : 2);
-      window.requestAnimationFrame(() => {
-        window.requestAnimationFrame(() => setTransitionEnabled(true));
-      });
-    }
+  const changeSlide = (direction: number) => {
+    setActiveSlide((current) => (current + direction + HERO_SLIDES.length) % HERO_SLIDES.length);
   };
 
-  const trackWidth = (HERO_TRACK_PRODUCTS.length * 100) / visibleCount;
-  const itemWidth = 100 / HERO_TRACK_PRODUCTS.length;
-
   return (
-    <section className="relative mt-16 h-[85vh] min-h-[600px] w-full overflow-hidden bg-white sm:mt-20 lg:mt-24" aria-label="Featured IVEM products">
-      <div className="relative h-full w-full overflow-hidden">
+    <section
+      className="relative mt-16 h-[260px] w-full overflow-hidden bg-[#0A2540] sm:mt-20 lg:mt-24 lg:h-[400px]"
+      aria-label="Complete hybrid package highlights"
+    >
+      {HERO_SLIDES.map((image, index) => (
         <div
-          className={`flex h-full ${transitionEnabled ? "transition-transform duration-700 ease-in-out" : ""}`}
-          style={{
-            width: `${trackWidth}%`,
-            transform: `translateX(-${position * itemWidth}%)`,
-          }}
-          onTransitionEnd={normalizeLoopPosition}
+          key={image}
+          aria-hidden={index !== activeSlide}
+          className={`absolute inset-0 transition-opacity duration-700 ${
+            index === activeSlide ? "opacity-100" : "pointer-events-none opacity-0"
+          }`}
         >
-          {HERO_TRACK_PRODUCTS.map((product, index) => (
-            <div
-              key={`${product.slug}-${index}`}
-              className="h-full shrink-0 p-4 sm:p-6 lg:p-8"
-              style={{ width: `${itemWidth}%` }}
-            >
-              <Link
-                to={`/shop/${product.slug}`}
-                state={{ fromShop: true }}
-                aria-label={`View ${product.name}`}
-                className="flex h-full w-full items-center justify-center bg-white"
-              >
-                <img
-                  src={product.images[0]}
-                  alt={product.name}
-                  className="h-full w-full object-contain"
-                  draggable={false}
-                />
-              </Link>
-            </div>
-          ))}
+          <img
+            src={image}
+            alt=""
+            className="absolute inset-0 h-full w-full object-cover"
+            draggable={false}
+          />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#0A2540]/95 via-[#0A2540]/70 to-[#0A2540]/10" />
+        </div>
+      ))}
+
+      <div className="relative z-10 mx-auto flex h-full max-w-[1200px] items-center px-5 sm:px-8">
+        <div className="max-w-[720px]">
+          <p className="font-montserrat text-xs font-bold uppercase tracking-[0.2em] text-[#D97706]">
+            — Complete hybrid packages
+          </p>
+          <h1 className="mt-4 font-montserrat text-[32px] font-extrabold uppercase leading-[1.08] tracking-tight text-white md:text-[48px]">
+            <span className="block">Choose your</span>
+            <span className="block">power system</span>
+          </h1>
+          <p className="mt-5 max-w-[650px] font-poppins text-base leading-7 text-slate-100">
+            Each package is a complete hybrid system with installation included. Filter by application,
+            brand or power size, then open a system to compare its configurations and prices.
+          </p>
         </div>
       </div>
 
       <button
         type="button"
-        onClick={() => setPosition((previous) => previous - 1)}
-        aria-label="Previous products"
-        className="absolute left-3 top-1/2 z-20 -translate-y-1/2 rounded-full bg-white/90 p-2 text-slate-900 shadow-lg transition hover:scale-110 hover:bg-white sm:left-4 sm:p-3"
+        onClick={() => changeSlide(-1)}
+        aria-label="Previous hero slide"
+        className="absolute left-3 top-1/2 z-20 -translate-y-1/2 rounded-full bg-white/90 p-2 text-slate-900 shadow-lg transition hover:scale-110 hover:bg-white sm:left-5 sm:p-3"
       >
-        <ChevronLeft className="h-6 w-6 sm:h-8 sm:w-8" />
+        <ChevronLeft className="h-5 w-5 sm:h-7 sm:w-7" />
       </button>
       <button
         type="button"
-        onClick={() => setPosition((previous) => previous + 1)}
-        aria-label="Next products"
-        className="absolute right-3 top-1/2 z-20 -translate-y-1/2 rounded-full bg-white/90 p-2 text-slate-900 shadow-lg transition hover:scale-110 hover:bg-white sm:right-4 sm:p-3"
+        onClick={() => changeSlide(1)}
+        aria-label="Next hero slide"
+        className="absolute right-3 top-1/2 z-20 -translate-y-1/2 rounded-full bg-white/90 p-2 text-slate-900 shadow-lg transition hover:scale-110 hover:bg-white sm:right-5 sm:p-3"
       >
-        <ChevronRight className="h-6 w-6 sm:h-8 sm:w-8" />
+        <ChevronRight className="h-5 w-5 sm:h-7 sm:w-7" />
       </button>
 
       <div className="absolute bottom-6 left-1/2 z-20 flex -translate-x-1/2 gap-2">
-        {HERO_PRODUCTS.map((product, index) => (
+        {HERO_SLIDES.map((image, index) => (
           <button
-            key={product.slug}
+            key={image}
             type="button"
-            onClick={() => setPosition(index + 2)}
-            aria-label={`Show ${product.name}`}
-            aria-current={index === currentIndex}
-            className={`h-2 rounded-full transition-all duration-300 ${index === currentIndex ? "w-8 bg-primary" : "w-2 bg-slate-400 hover:bg-slate-500"}`}
+            onClick={() => setActiveSlide(index)}
+            aria-label={`Show hero slide ${index + 1}`}
+            aria-current={index === activeSlide}
+            className={`h-2 rounded-full transition-all duration-300 ${
+              index === activeSlide ? "w-8 bg-[#D97706]" : "w-2 bg-white/70 hover:bg-white"
+            }`}
           />
         ))}
       </div>
     </section>
+  );
+}
+
+function FeaturedImageSlider({ onProductClick }: { onProductClick: (product: SolarProduct) => void }) {
+  const [activePage, setActivePage] = useState(0);
+  const pageCount = Math.ceil(HERO_PRODUCTS.length / 2);
+  const featuredProducts = [
+    HERO_PRODUCTS[(activePage * 2) % HERO_PRODUCTS.length],
+    HERO_PRODUCTS[(activePage * 2 + 1) % HERO_PRODUCTS.length],
+  ];
+
+  useEffect(() => {
+    if (pageCount < 2) return;
+    const interval = window.setInterval(() => {
+      setActivePage((current) => (current + 1) % pageCount);
+    }, 4000);
+    return () => window.clearInterval(interval);
+  }, [pageCount]);
+
+  const changePage = (direction: number) => {
+    setActivePage((current) => (current + direction + pageCount) % pageCount);
+  };
+
+  return (
+    <div>
+      <div className="relative">
+        <div className="grid grid-cols-2 gap-5">
+          {featuredProducts.map((product) => (
+            <Link
+              key={product.slug}
+              to={`/shop/${product.slug}`}
+              state={{ fromShop: true }}
+              onClick={() => onProductClick(product)}
+              aria-label={`View ${product.name}`}
+              className="block aspect-square overflow-hidden rounded-lg border border-slate-200 bg-slate-100"
+            >
+              <img
+                src={product.images[0]}
+                alt={product.name}
+                className="h-full w-full object-cover"
+                draggable={false}
+              />
+            </Link>
+          ))}
+        </div>
+        <button
+          type="button"
+          onClick={() => changePage(-1)}
+          aria-label="Previous featured products"
+          className="absolute left-2 top-1/2 z-10 -translate-y-1/2 rounded-full bg-white/90 p-2 text-slate-900 shadow-md transition hover:bg-white"
+        >
+          <ChevronLeft className="h-5 w-5" />
+        </button>
+        <button
+          type="button"
+          onClick={() => changePage(1)}
+          aria-label="Next featured products"
+          className="absolute right-2 top-1/2 z-10 -translate-y-1/2 rounded-full bg-white/90 p-2 text-slate-900 shadow-md transition hover:bg-white"
+        >
+          <ChevronRight className="h-5 w-5" />
+        </button>
+      </div>
+      <div className="mt-4 flex justify-center gap-2">
+        {Array.from({ length: pageCount }, (_, index) => (
+          <button
+            key={index}
+            type="button"
+            onClick={() => setActivePage(index)}
+            aria-label={`Show featured product pair ${index + 1}`}
+            aria-current={index === activePage}
+            className={`h-2 rounded-full transition-all ${
+              index === activePage ? "w-7 bg-primary" : "w-2 bg-slate-300 hover:bg-slate-400"
+            }`}
+          />
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -501,6 +563,7 @@ function ProductFilters({
   setApplication,
   setBrand,
   setPowerSize,
+  onClearFilters,
 }: {
   application: string;
   brand: string;
@@ -508,8 +571,9 @@ function ProductFilters({
   setApplication: (value: string) => void;
   setBrand: (value: string) => void;
   setPowerSize: (value: string) => void;
+  onClearFilters: () => void;
 }) {
-  const selectClass = "w-full appearance-none rounded-sm border border-slate-300 bg-white px-4 py-3 font-montserrat text-xs font-semibold text-slate-700 outline-none focus:border-secondary focus:ring-2 focus:ring-secondary/20";
+  const selectClass = "h-12 w-full appearance-none rounded border border-slate-200 bg-white px-4 pr-10 font-montserrat text-xs font-semibold text-slate-700 outline-none focus:border-secondary focus:ring-2 focus:ring-secondary/20";
   const filters = [
     { label: "Application", value: application, setter: setApplication, options: ["All", "Residential", "Commercial / Industrial"] },
     { label: "Brand", value: brand, setter: setBrand, options: ["All", "IVEM", "IVPM", "IVGM", "DEYE Low Voltage (DXLV)", "DEYE High Voltage (DXHV)", "FLEX"] },
@@ -517,22 +581,37 @@ function ProductFilters({
   ];
 
   return (
-    <div className="grid gap-3 md:grid-cols-3">
-      {filters.map((filter) => (
-        <label key={filter.label} className="relative block">
-          <span className="mb-2 block font-montserrat text-[10px] font-bold uppercase tracking-[0.18em] text-slate-500">
-            {filter.label}
-          </span>
-          <select
-            value={filter.value}
-            onChange={(event) => filter.setter(event.target.value)}
-            className={selectClass}
-          >
-            {filter.options.map((option) => <option key={option}>{option}</option>)}
-          </select>
-        </label>
-      ))}
-    </div>
+    <aside className="h-fit w-full rounded-lg border border-slate-200 border-t-4 border-t-[#F59E0B] bg-white p-5 lg:w-[280px]">
+      <h2 className="mb-5 font-montserrat text-xs font-bold uppercase tracking-[0.14em] text-slate-800">
+        Filters
+      </h2>
+      <div className="space-y-5">
+        {filters.map((filter) => (
+          <label key={filter.label} className="block">
+            <span className="mb-2 block font-montserrat text-[11px] font-bold uppercase tracking-[0.12em] text-slate-500">
+              {filter.label}
+            </span>
+            <span className="relative block">
+              <select
+                value={filter.value}
+                onChange={(event) => filter.setter(event.target.value)}
+                className={selectClass}
+              >
+                {filter.options.map((option) => <option key={option}>{option}</option>)}
+              </select>
+              <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            </span>
+          </label>
+        ))}
+        <button
+          type="button"
+          onClick={onClearFilters}
+          className="text-xs font-semibold text-[#D97706] underline-offset-2 hover:underline"
+        >
+          Clear Filters
+        </button>
+      </div>
+    </aside>
   );
 }
 
@@ -561,13 +640,32 @@ function Catalog({
     ),
     [application, brand, powerSize]
   );
+  const clearFilters = () => {
+    setApplication("All");
+    setBrand("All");
+    setPowerSize("All");
+  };
 
   return (
     <main className="min-h-screen bg-slate-50">
       <Hero />
+      <section className="bg-white px-4 py-10" aria-label="Shop filters and featured products">
+        <div className="mx-auto grid max-w-[1200px] gap-6 lg:grid-cols-[280px_minmax(0,1fr)] lg:items-center">
+          <ProductFilters
+            application={application}
+            brand={brand}
+            powerSize={powerSize}
+            setApplication={setApplication}
+            setBrand={setBrand}
+            setPowerSize={setPowerSize}
+            onClearFilters={clearFilters}
+          />
+          <FeaturedImageSlider onProductClick={onProductClick} />
+        </div>
+      </section>
       {/* <Recommender /> */}
       <section id="products" className="mx-auto max-w-7xl scroll-mt-24 px-4 py-14 md:py-20">
-        <div className="max-w-3xl">
+        {/* <div className="max-w-3xl">
           <div className="flex items-center gap-3">
             <span className="h-px w-8 bg-secondary/70" aria-hidden="true" />
             <p className="font-montserrat text-sm font-medium text-secondary">Complete hybrid packages</p>
@@ -579,21 +677,32 @@ function Catalog({
             Each package is a complete hybrid system with installation included. Filter by application,
             brand or power size, then open a system to compare its configurations and prices.
           </p>
-        </div>
+        </div> */}
         <div className="mt-8">
-          <ProductFilters
-            application={application}
-            brand={brand}
-            powerSize={powerSize}
-            setApplication={setApplication}
-            setBrand={setBrand}
-            setPowerSize={setPowerSize}
-          />
-        </div>
-        <div className="mt-8 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {visibleProducts.map((product) => (
-            <ProductCard key={product.slug} product={product} onProductClick={() => onProductClick(product)} />
-          ))}
+          {visibleProducts.length === 0 ? (
+            <div className="rounded-lg border border-slate-200 bg-white px-6 py-12 text-center">
+              <p className="font-montserrat text-base font-semibold text-slate-800">
+                No systems match your filters
+              </p>
+              <button
+                type="button"
+                onClick={clearFilters}
+                className="mt-3 text-sm font-semibold text-[#D97706] underline-offset-2 hover:underline"
+              >
+                Clear Filters
+              </button>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+              {visibleProducts.map((product) => (
+                <ProductCard
+                  key={product.slug}
+                  product={product}
+                  onProductClick={() => onProductClick(product)}
+                />
+              ))}
+            </div>
+          )}
         </div>
       </section>
     </main>

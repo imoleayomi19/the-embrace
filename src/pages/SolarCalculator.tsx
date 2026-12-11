@@ -9,11 +9,19 @@ import {
 import { Helmet } from "react-helmet-async";
 import { motion, AnimatePresence } from "framer-motion";
 import {
+  ArrowRight,
+  Battery,
   Check,
+  Clock3,
+  Gauge,
+  Loader2,
+  Moon,
   Plus,
   ShoppingCart,
   MessageCircle,
   Sparkles,
+  Sun,
+  Zap,
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useCart } from "../context/cartStore";
@@ -63,6 +71,7 @@ const USAGE_LABELS: Record<Usage, string> = {
 // Preset catalog with smart day / night defaults (all editable by the customer)
 const APPLIANCE_PRESETS: Preset[] = [
   { name: "Fan", watts: 75, usage: "both", dayHours: 3, nightHours: 5, iconKey: "fan" },
+  { name: "Ceiling Fan", watts: 90, usage: "both", dayHours: 3, nightHours: 5, iconKey: "fan" },
   { name: "Bulbs", watts: 15, usage: "night", dayHours: 0, nightHours: 8, iconKey: "bulbs" },
   { name: "Water Heater", watts: 2000, usage: "both", dayHours: 1, nightHours: 1, iconKey: "waterHeater" },
   { name: "Refrigerator", watts: 250, usage: "both", dayHours: 5, nightHours: 5, iconKey: "refrigerator" },
@@ -613,6 +622,8 @@ export function SolarCalculator() {
   const [appliances, setAppliances] = useState<Appliance[]>([]);
 
   const [hasCalculated, setHasCalculated] = useState<boolean>(false);
+  const [isCalculating, setIsCalculating] = useState<boolean>(false);
+  const [recommendationError, setRecommendationError] = useState<string | null>(null);
   const [customerApplication, setCustomerApplication] = useState<"Residential" | "Commercial">("Residential");
   const [installationLocation, setInstallationLocation] = useState<string>("Lagos");
   const [customerBudget, setCustomerBudget] = useState<number | "">("");
@@ -818,6 +829,7 @@ export function SolarCalculator() {
   // Click to add preset
   function handleAddPreset(preset: Preset) {
     setHasCalculated(false);
+    setRecommendationError(null);
     setAppliances((prev) => {
       const existing = prev.find((item) => item.name.toLowerCase() === preset.name.toLowerCase());
       if (existing) {
@@ -847,6 +859,7 @@ export function SolarCalculator() {
   // Click red badge to reduce
   function handleReducePreset(presetName: string) {
     setHasCalculated(false);
+    setRecommendationError(null);
     setAppliances((prev) => {
       const existing = prev.find((item) => item.name.toLowerCase() === presetName.toLowerCase());
       if (!existing) return prev;
@@ -868,6 +881,7 @@ export function SolarCalculator() {
   // Clear all
   function handleClearAll() {
     setHasCalculated(false);
+    setRecommendationError(null);
     setAppliances([]);
   }
 
@@ -1052,10 +1066,27 @@ export function SolarCalculator() {
 
   // Calculate & scroll to Step 3
   function handleCalculate() {
-    setHasCalculated(true);
-    setTimeout(() => {
-      step3Ref.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-    }, 100);
+    if (isCalculating) return;
+
+    setIsCalculating(true);
+    setRecommendationError(null);
+    window.setTimeout(() => {
+      if (appliances.length === 0) {
+        setRecommendationError("Please select at least 1 appliance");
+        setIsCalculating(false);
+        return;
+      }
+
+      setHasCalculated(true);
+      setIsCalculating(false);
+      window.setTimeout(() => {
+        step3Ref.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }, 100);
+    }, 350);
+  }
+
+  function handleClearRecommendation() {
+    setHasCalculated(false);
   }
 
   // Add to cart
@@ -1091,6 +1122,10 @@ export function SolarCalculator() {
     totals.panelCount > 0
       ? `${totals.recommendedSolarKwp.toFixed(2)} kWp (${totals.panelCount} x ${totals.panelWatts}W)`
       : "No solar needed";
+
+  const displayPanelCount = totals.recommendedPackage?.configuration.panels
+    ? Number.parseInt(totals.recommendedPackage.configuration.panels, 10) || totals.panelCount
+    : totals.panelCount;
 
   // WhatsApp order text
   const whatsappText = encodeURIComponent(
@@ -1722,259 +1757,449 @@ export function SolarCalculator() {
                   <button
                     type="button"
                     onClick={handleCalculate}
-                    disabled={appliances.length === 0}
+                    disabled={isCalculating}
                     className="w-full py-4 px-6 rounded-xl bg-gradient-to-r from-secondary via-alternativeO to-secondary text-white font-montserrat font-black text-sm sm:text-base uppercase tracking-wider shadow-lg hover:shadow-xl hover:brightness-105 active:scale-[0.99] transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
                   >
-                    <Sparkles className="w-5 h-5 text-amber-200" />
-                    Get Recommendation
+                    {isCalculating ? (
+                      <>
+                        <Loader2 className="w-5 h-5 animate-spin" aria-hidden="true" />
+                        Getting Recommendation...
+                      </>
+                    ) : (
+                      <>
+                        <Sparkles className="w-5 h-5 text-amber-200" />
+                        Get Recommendation
+                      </>
+                    )}
                   </button>
+                  {recommendationError && (
+                    <p role="alert" className="mt-3 text-center font-poppins text-sm font-semibold text-red-700">
+                      {recommendationError}
+                    </p>
+                  )}
                 </div>
               </section>
 
               {/* ========================================================================= */}
               {/* STEP 3: REVIEW PERFORMANCE & CHECKOUT */}
               {/* ========================================================================= */}
-              {(hasCalculated || appliances.length > 0) ? (
+              {hasCalculated ? (
                 <section
                   ref={step3Ref}
                   aria-labelledby="step-3-heading"
-                  className="space-y-6 pt-6 border-t border-slate-200 scroll-mt-24"
+                    className="scroll-mt-24 space-y-6 rounded-[28px] bg-[#F7F8FA] px-4 py-6 shadow-[0_20px_60px_rgba(10,26,47,0.08)] sm:space-y-8 sm:px-7 sm:py-8"
                 >
                   <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
-                    <span className="px-2.5 py-0.5 rounded bg-alternativeR text-white font-montserrat font-bold text-xs uppercase tracking-wider shadow-sm">
+                      <span className="rounded-full bg-[#FFB800] px-3 py-1 font-montserrat text-[10px] font-extrabold uppercase tracking-[0.18em] text-[#0A1A2F]">
                       STEP 3
                     </span>
                     <h2
                       id="step-3-heading"
-                      className="normal-case font-poppins text-xs sm:text-sm font-semibold text-slate-800"
+                        className="font-montserrat text-lg font-extrabold text-[#0A1A2F] sm:text-xl"
                     >
                       Review Performance &amp; Checkout
                     </h2>
+                    <button
+                      type="button"
+                      onClick={handleClearRecommendation}
+                      className="ml-auto rounded-full border border-[#CBD5E1] bg-white px-4 py-2 font-montserrat text-xs font-bold text-[#334155] transition-colors hover:bg-[#F1F5F9]"
+                    >
+                      Clear
+                    </button>
                   </div>
 
                   {/* Load & energy summary */}
-                  <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-                    <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-                      <span className="text-[11px] font-montserrat font-bold text-slate-400 uppercase tracking-wider">
-                        Peak Load
-                      </span>
-                      <p className="mt-1 font-montserrat text-xl font-extrabold text-slate-900">
-                        {totals.peakLoadWatts.toLocaleString()} W
-                      </p>
-                      <p className="mt-1 font-poppins text-[11px] text-slate-500">Sets your inverter size</p>
-                    </div>
-                    <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-                      <span className="text-[11px] font-montserrat font-bold text-slate-400 uppercase tracking-wider">
-                        Day Energy
-                      </span>
-                      <p className="mt-1 font-montserrat text-xl font-extrabold text-slate-900">
-                        {totals.dayEnergyKwh.toFixed(1)} kWh
-                      </p>
-                      <p className="mt-1 font-poppins text-[11px] text-slate-500">Covered by Solar</p>
-                    </div>
-                    <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-                      <span className="text-[11px] font-montserrat font-bold text-slate-400 uppercase tracking-wider">
-                        Night Energy
-                      </span>
-                      <p className="mt-1 font-montserrat text-xl font-extrabold text-slate-900">
-                        {totals.nightEnergyKwh.toFixed(1)} kWh
-                      </p>
-                      <p className="mt-1 font-poppins text-[11px] text-slate-500">Covered by Battery</p>
-                    </div>
-                    <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-                      <span className="text-[11px] font-montserrat font-bold text-slate-400 uppercase tracking-wider">
-                        Total Energy
-                      </span>
-                      <p className="mt-1 font-montserrat text-xl font-extrabold text-slate-900">
-                        {totals.totalEnergyKwh.toFixed(1)} kWh
-                      </p>
-                      <p className="mt-1 font-poppins text-[11px] text-slate-500">Day + Night</p>
-                    </div>
+                    <div className="overflow-hidden rounded-[20px] bg-white shadow-[0_12px_36px_rgba(10,26,47,0.08)]">
+                      <div className="grid grid-cols-2 lg:grid-cols-4">
+                        {[
+                          {
+                            label: "Peak Load",
+                            value: totals.peakLoadWatts.toLocaleString(),
+                            subtext: "Sets your inverter size",
+                            Icon: Zap,
+                          },
+                          {
+                            label: "Day Energy",
+                            value: `${totals.dayEnergyKwh.toFixed(1)} kWh`,
+                            subtext: "Covered by Solar",
+                            Icon: Sun,
+                          },
+                          {
+                            label: "Night Energy",
+                            value: `${totals.nightEnergyKwh.toFixed(1)} kWh`,
+                            subtext: "Covered by Battery",
+                            Icon: Moon,
+                          },
+                          {
+                            label: "Total Energy",
+                            value: `${totals.totalEnergyKwh.toFixed(1)} kWh`,
+                            subtext: "Day + Night",
+                            Icon: Battery,
+                          },
+                        ].map(({ label, value, subtext, Icon }, index) => (
+                          <div
+                            key={label}
+                            className={`p-4 sm:p-5 ${
+                              index % 2 === 0 ? "border-r border-[#E8EBF0] lg:border-r" : ""
+                            } ${
+                              index < 2 ? "border-b border-[#E8EBF0] lg:border-b-0" : ""
+                            } ${index === 1 ? "lg:border-r" : ""} ${
+                              index === 2 ? "lg:border-r" : ""
+                            }`}
+                          >
+                            <div className="flex items-center gap-2 text-[#D97706]">
+                              <Icon className="h-5 w-5" aria-hidden="true" />
+                              <span className="font-montserrat text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#64748B]">
+                                {label}
+                              </span>
+                            </div>
+                            <p className="mt-2 font-montserrat text-2xl font-black tracking-tight text-[#0A1A2F] sm:text-3xl">
+                              {value}
+                            </p>
+                            <p className="mt-1 font-poppins text-[11px] text-[#64748B]">{subtext}</p>
+                            {index === 3 && (
+                              <div className="mt-3" aria-label="Day and night energy split">
+                                <div className="mb-1.5 flex justify-between font-poppins text-[9px] font-semibold text-[#64748B]">
+                                  <span>Day {totals.dayEnergyKwh.toFixed(1)} kWh</span>
+                                  <span>Night {totals.nightEnergyKwh.toFixed(1)} kWh</span>
+                                </div>
+                                <div className="flex h-1.5 overflow-hidden rounded-full bg-[#E8EBF0]">
+                                  <span
+                                    className="bg-[#FFB800]"
+                                    style={{
+                                      width: `${totals.totalEnergyKwh > 0
+                                        ? (totals.dayEnergyKwh / totals.totalEnergyKwh) * 100
+                                        : 0}%`,
+                                    }}
+                                  />
+                                  <span
+                                    className="bg-[#0A1A2F]"
+                                    style={{
+                                      width: `${totals.totalEnergyKwh > 0
+                                        ? (totals.nightEnergyKwh / totals.totalEnergyKwh) * 100
+                                        : 0}%`,
+                                    }}
+                                  />
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        ))}
+                      </div>
                   </div>
 
                   {/* Sizing cards */}
-                  <div className="grid grid-cols-1 gap-3.5 sm:gap-4 lg:grid-cols-3">
+                    <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
                     {/* Inverter */}
-                    <section className="rounded-xl border border-slate-200 border-l-4 border-l-red-500 bg-white p-4 shadow-sm sm:p-5">
-                      <span className="text-[11px] font-montserrat font-bold text-slate-400 uppercase tracking-wider">
-                        INVERTER
-                      </span>
-                      <p className="mt-2 font-poppins text-sm text-slate-700">
-                        Calculated requirement: {totals.requiredInverterKva.toFixed(2)} kVA
-                      </p>
-                      <p className="mt-1 font-poppins text-sm text-slate-700">
-                        Our recommended inverter is{" "}
-                        <strong className="text-lg font-extrabold text-slate-900">{inverterText}</strong>
-                      </p>
-                      {totals.needsParallelInverters && (
-                        <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 font-poppins text-xs font-semibold text-amber-900">
-                          Need 2x inverters in parallel. The largest inverter we sell is {totals.largestInverterKva} kVA.
-                        </p>
-                      )}
-                      {customerApplication === "Residential" && totals.peakLoadWatts > 2000 && (
-                        <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 font-poppins text-xs font-semibold text-amber-900">
-                          {totals.peakLoadWatts.toLocaleString()}W is high for residential. Are you running 2 ACs + other heavy loads together?
-                        </p>
-                      )}
-                    </section>
+                      <section className="overflow-hidden rounded-[20px] bg-white shadow-[0_12px_36px_rgba(10,26,47,0.08)]">
+                        <div className="flex min-h-[76px] items-center justify-between gap-3 rounded-t-[16px] bg-[#0A1A2F] px-4 py-3.5 text-white sm:px-5">
+                          <div className="flex items-center gap-3">
+                            <span className="grid h-10 w-10 place-items-center rounded-[14px] bg-white/10 text-[#FFB800]">
+                              <Gauge className="h-5 w-5" aria-hidden="true" />
+                            </span>
+                            <span className="font-montserrat text-sm font-extrabold uppercase tracking-[0.12em]">Inverter</span>
+                          </div>
+                          <span className="rounded-full bg-white/10 px-3 py-1.5 text-right font-poppins text-[10px] font-semibold text-white/90">
+                            Calculated: {totals.requiredInverterKva.toFixed(2)} kVA
+                          </span>
+                        </div>
+                        <div className="p-4 sm:p-5">
+                          <p className="font-montserrat text-[10px] font-bold uppercase tracking-[0.14em] text-[#64748B]">
+                            Our recommended inverter is
+                          </p>
+                          <p className="mt-1 break-words font-montserrat text-2xl font-black leading-tight text-[#0A1A2F]">
+                            {inverterText}
+                          </p>
+                          {totals.needsParallelInverters && (
+                            <p className="mt-3 rounded-2xl bg-[#FFF6DF] px-3.5 py-3 font-poppins text-xs font-semibold text-[#815000]">
+                              Need 2x inverters in parallel. The largest inverter we sell is {totals.largestInverterKva} kVA.
+                            </p>
+                          )}
+                          {customerApplication === "Residential" && totals.peakLoadWatts > 2000 && (
+                            <p className="mt-3 rounded-2xl bg-[#FFF6DF] px-3.5 py-3 font-poppins text-xs font-semibold text-[#815000]">
+                              {totals.peakLoadWatts.toLocaleString()}W is high for residential. Are you running 2 ACs + other heavy loads together?
+                            </p>
+                          )}
+                          <details className="group mt-4 border-t border-[#EEF0F3] pt-3">
+                            {/* <summary className="cursor-pointer list-none font-montserrat text-xs font-bold text-[#64748B] marker:hidden">
+                              Why this size?
+                            </summary> */}
+                            <p className="mt-2 font-poppins text-xs leading-relaxed text-[#64748B]">
+                              Peak load is used to set your inverter size.
+                            </p>
+                          </details>
+                        </div>
+                      </section>
 
                     {/* Battery */}
-                    <section className="rounded-xl border border-slate-200 border-l-4 border-l-blue-600 bg-white p-4 shadow-sm sm:p-5">
-                      <span className="text-[11px] font-montserrat font-bold text-slate-400 uppercase tracking-wider">
-                        BATTERY
-                      </span>
-                      <p className="mt-2 font-poppins text-sm text-slate-700">
-                        Calculated requirement: {totals.requiredBatteryKwh.toFixed(1)} kWh
-                      </p>
-                      <p className="mt-1 font-poppins text-sm text-slate-700">
-                        Our recommended battery is{" "}
-                        <strong className="text-lg font-extrabold text-slate-900">{batteryText}</strong>
-                      </p>
-                      {totals.batteryPlan.single && (
-                        <p className="mt-2 font-poppins text-xs text-slate-600">
-                          Option A (single battery):{" "}
-                          <strong>{describeBatteryChoice(totals.batteryPlan.single)}</strong>
-                        </p>
-                      )}
-                      {totals.batteryPlan.multi && (
-                        <p className="mt-1 font-poppins text-xs text-slate-600">
-                          Option B (multiple batteries):{" "}
-                          <strong>{describeBatteryChoice(totals.batteryPlan.multi)}</strong>
-                        </p>
-                      )}
-                      <p className="mt-2 font-poppins text-sm text-slate-700">
-                        Backup time at peak night load:{" "}
-                        <strong className="font-bold text-slate-900">
-                          {totals.peakNightLoadWatts > 0 ? formatHours(totals.backupHours) : "N/A"}
-                        </strong>
-                      </p>
-                      <p className="mt-2 font-poppins text-xs text-slate-600">
-                        Battery is sized for your night usage only. Day usage is covered by solar.
-                      </p>
-                      {totals.requiresCustomBattery && (
-                        <p className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 font-poppins text-xs font-semibold text-amber-900">
-                          This is above our biggest battery setup ({totals.maxCatalogBatteryKwh} kWh). Please contact us for a custom quote.
-                        </p>
-                      )}
-                    </section>
+                      <section className="overflow-hidden rounded-[20px] bg-white shadow-[0_12px_36px_rgba(10,26,47,0.08)]">
+                        <div className="flex min-h-[76px] items-center justify-between gap-3 rounded-t-[16px] bg-[#FFB800] px-4 py-3.5 text-[#0A1A2F] sm:px-5">
+                          <div className="flex items-center gap-3">
+                            <span className="grid h-10 w-10 place-items-center rounded-[14px] bg-[#0A1A2F]/10 text-[#0A1A2F]">
+                              <Battery className="h-5 w-5" aria-hidden="true" />
+                            </span>
+                            <span className="font-montserrat text-sm font-extrabold uppercase tracking-[0.12em]">Battery</span>
+                          </div>
+                          <span className="rounded-full bg-[#0A1A2F]/10 px-3 py-1.5 text-right font-poppins text-[10px] font-semibold text-[#0A1A2F]">
+                            Calculated: {totals.requiredBatteryKwh.toFixed(1)} kWh
+                          </span>
+                        </div>
+                        <div className="p-4 sm:p-5">
+                          <p className="font-montserrat text-[10px] font-bold uppercase tracking-[0.14em] text-[#64748B]">
+                            Our recommended battery is
+                          </p>
+                          <p className="mt-1 break-words font-montserrat text-2xl font-black leading-tight text-[#0A1A2F]">
+                            {batteryText}
+                          </p>
+                          {(totals.batteryPlan.single || totals.batteryPlan.multi) && (
+                            <div className="mt-4 space-y-2">
+                              {totals.batteryPlan.single && (
+                                <div className="flex gap-2.5 rounded-2xl bg-[#F7F8FA] px-3 py-2.5 font-poppins text-xs text-[#334155]">
+                                  <Battery className="mt-0.5 h-4 w-4 shrink-0 text-[#D97706]" aria-hidden="true" />
+                                  <span>
+                                    Option A (single battery):{" "}
+                                    <strong>{describeBatteryChoice(totals.batteryPlan.single)}</strong>
+                                  </span>
+                                </div>
+                              )}
+                              {totals.batteryPlan.multi && (
+                                <div className="flex gap-2.5 rounded-2xl bg-[#F7F8FA] px-3 py-2.5 font-poppins text-xs text-[#334155]">
+                                  <Battery className="mt-0.5 h-4 w-4 shrink-0 text-[#D97706]" aria-hidden="true" />
+                                  <span>
+                                    Option B (multiple batteries):{" "}
+                                    <strong>{describeBatteryChoice(totals.batteryPlan.multi)}</strong>
+                                  </span>
+                                </div>
+                              )}
+                            </div>
+                          )}
+                          <div className="mt-4 inline-flex max-w-full items-center gap-2 rounded-full bg-[#FFF6DF] px-4 py-2.5 text-[#815000]">
+                            <Clock3 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                            <span className="font-poppins text-xs font-semibold">
+                              Backup time at peak night load:{" "}
+                              <strong className="font-montserrat text-sm font-extrabold">
+                                {totals.peakNightLoadWatts > 0 ? formatHours(totals.backupHours) : "N/A"}
+                              </strong>
+                            </span>
+                          </div>
+                          {totals.requiresCustomBattery && (
+                            <p className="mt-3 rounded-2xl bg-[#FFF6DF] px-3.5 py-3 font-poppins text-xs font-semibold text-[#815000]">
+                              This is above our biggest battery setup ({totals.maxCatalogBatteryKwh} kWh). Please contact us for a custom quote.
+                            </p>
+                          )}
+                          <details className="group mt-4 border-t border-[#EEF0F3] pt-3">
+                            <summary className="cursor-pointer list-none font-montserrat text-xs font-bold text-[#64748B] marker:hidden">
+                              Why this size?
+                            </summary>
+                            <p className="mt-2 font-poppins text-xs leading-relaxed text-[#64748B]">
+                              Battery is sized for your night usage only. Day usage is covered by solar.
+                            </p>
+                          </details>
+                        </div>
+                      </section>
 
                     {/* Solar */}
-                    <section className="rounded-xl border border-slate-200 border-l-4 border-l-amber-500 bg-white p-4 shadow-sm sm:p-5">
-                      <span className="text-[11px] font-montserrat font-bold text-slate-400 uppercase tracking-wider">
-                        SOLAR
-                      </span>
-                      <p className="mt-2 font-poppins text-sm text-slate-700">
-                        Calculated requirement: {totals.requiredSolarKw.toFixed(2)} kWp
-                      </p>
-                      <p className="mt-1 font-poppins text-sm text-slate-700">
-                        Our recommended solar is{" "}
-                        <strong className="text-lg font-extrabold text-slate-900">{solarText}</strong>
-                      </p>
-                      <p className="mt-2 font-poppins text-xs text-slate-600">
-                        Solar is sized to carry your day load AND charge your battery for night.
-                      </p>
-                      {totals.recommendedPackage?.configuration.panels && (
-                        <p className="mt-2 font-poppins text-sm text-slate-700">
-                          Recommended package panels:{" "}
-                          <strong className="font-bold text-slate-900">
-                            {totals.recommendedPackage.configuration.panels}
-                            {totals.recommendedPackage.configuration.panelBrand
-                              ? ` ${totals.recommendedPackage.configuration.panelBrand}`
-                              : ""}
-                          </strong>
-                        </p>
-                      )}
-                    </section>
+                      <section className="overflow-hidden rounded-[20px] bg-white shadow-[0_12px_36px_rgba(10,26,47,0.08)]">
+                        <div className="flex min-h-[76px] items-center justify-between gap-3 rounded-t-[16px] bg-[#00B894] px-4 py-3.5 text-[#0A1A2F] sm:px-5">
+                          <div className="flex items-center gap-3">
+                            <span className="grid h-10 w-10 place-items-center rounded-[14px] bg-[#0A1A2F]/10 text-[#0A1A2F]">
+                              <Sun className="h-5 w-5" aria-hidden="true" />
+                            </span>
+                            <span className="font-montserrat text-sm font-extrabold uppercase tracking-[0.12em]">Solar</span>
+                          </div>
+                          <span className="rounded-full bg-[#0A1A2F]/10 px-3 py-1.5 text-right font-poppins text-[10px] font-semibold text-[#0A1A2F]">
+                            Calculated: {totals.requiredSolarKw.toFixed(2)} kWp
+                          </span>
+                        </div>
+                        <div className="p-4 sm:p-5">
+                          <p className="font-montserrat text-[10px] font-bold uppercase tracking-[0.14em] text-[#64748B]">
+                            Our recommended solar is
+                          </p>
+                          <p className="mt-1 break-words font-montserrat text-2xl font-black leading-tight text-[#0A1A2F]">
+                            {solarText}
+                          </p>
+                          {displayPanelCount > 0 && (
+                            <div className="mt-4 flex flex-wrap gap-1.5" aria-label={`${displayPanelCount} solar panels`}>
+                              {Array.from({ length: displayPanelCount }, (_, panelIndex) => (
+                                <span
+                                  key={panelIndex}
+                                  className="grid h-8 w-9 place-items-center rounded-lg bg-[#E8F8F3]"
+                                >
+                                  <svg
+                                    viewBox="0 0 24 24"
+                                    className="h-5 w-5 text-[#008F70]"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    strokeWidth="1.6"
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    aria-hidden="true"
+                                  >
+                                    <path d="M5 5h14l2 12H3L5 5Z" />
+                                    <path d="M4 9h16M4 13h16M9 5 7 17m8-12 2 12M8 20h8" />
+                                  </svg>
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                          {totals.recommendedPackage?.configuration.panels && (
+                            <p className="mt-3 font-poppins text-xs text-[#334155]">
+                              Recommended package panels:{" "}
+                              <strong className="font-bold text-[#0A1A2F]">
+                                {totals.recommendedPackage.configuration.panels}
+                                {totals.recommendedPackage.configuration.panelBrand
+                                  ? ` ${totals.recommendedPackage.configuration.panelBrand}`
+                                  : ""}
+                              </strong>
+                            </p>
+                          )}
+                          <details className="group mt-4 border-t border-[#EEF0F3] pt-3">
+                            <summary className="cursor-pointer list-none font-montserrat text-xs font-bold text-[#64748B] marker:hidden">
+                              Why this size?
+                            </summary>
+                            <p className="mt-2 font-poppins text-xs leading-relaxed text-[#64748B]">
+                              Solar is sized to carry your day load AND charge your battery for night.
+                            </p>
+                          </details>
+                        </div>
+                      </section>
                   </div>
 
                   {/* Recommended System Configuration Header */}
-                  <div className="pt-2">
-                    <h3 className="normal-case font-montserrat font-extrabold italic text-lg sm:text-xl text-slate-900 mb-3.5">
+                    <div className="pt-1">
+                      <h3 className="mb-4 font-montserrat text-lg font-extrabold text-[#0A1A2F] sm:text-xl">
                       Ranked Solar Package Recommendations
                     </h3>
 
                     {totals.skippedOutOfStock && (
-                      <p className="mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 font-poppins text-xs font-semibold text-red-800">
+                        <p className="mb-4 rounded-2xl bg-[#FFF6DF] px-4 py-3 font-poppins text-xs font-semibold text-[#815000]">
                         Out of stock: {totals.skippedOutOfStock.product.name} ({totals.skippedOutOfStock.configuration.solar}).
                         Showing the next bigger in-stock package instead.
                       </p>
                     )}
 
                     {totals.recommendations.length > 0 ? (
-                      <div className="space-y-3">
-                        {totals.recommendations.map(({ label, option, fullyMeets, shortfalls }, index) => (
-                          <article
-                            key={`${option.product.slug}:${option.configuration.id}`}
-                            className={`rounded-xl border p-4 shadow-sm sm:p-5 ${
-                              index === 0
-                                ? "border-primary/30 bg-sky-50/60"
-                                : "border-slate-200 bg-slate-50/80"
-                            }`}
-                          >
-                            <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-                              <div>
-                                <span className="font-montserrat text-[11px] font-bold uppercase tracking-wide text-primary">
-                                  {label}
-                                </span>
-                                <h4 className="mt-1 font-montserrat text-sm font-extrabold text-slate-900">
-                                  {option.product.name}
-                                </h4>
-                                <p className="mt-1 font-poppins text-xs text-slate-600">
-                                  {option.product.tagline}
-                                </p>
+                        <div className="space-y-4">
+                          {totals.recommendations.map(({ label, option, fullyMeets, shortfalls }, index) => {
+                            const packageSpecifications = (
+                              <div
+                                className={`mt-4 grid grid-cols-2 gap-3 rounded-[16px] p-4 text-xs sm:grid-cols-4 ${
+                                  index === 0 ? "bg-white/10" : "bg-[#F7F8FA]"
+                                }`}
+                              >
+                                <div>
+                                  <span className={`block font-montserrat text-[10px] font-bold uppercase tracking-wider ${index === 0 ? "text-white/60" : "text-[#64748B]"}`}>
+                                    Inverter
+                                  </span>
+                                  <span className={`mt-1 block font-poppins font-semibold ${index === 0 ? "text-white" : "text-[#0A1A2F]"}`}>
+                                    {option.product.powerSize.replace("KW", "kVA")}
+                                  </span>
+                                </div>
+                                <div>
+                                  <span className={`block font-montserrat text-[10px] font-bold uppercase tracking-wider ${index === 0 ? "text-white/60" : "text-[#64748B]"}`}>
+                                    Battery
+                                  </span>
+                                  <span className={`mt-1 block font-poppins font-semibold ${index === 0 ? "text-white" : "text-[#0A1A2F]"}`}>
+                                    {option.configuration.battery}
+                                  </span>
+                                </div>
+                                <div>
+                                  <span className={`block font-montserrat text-[10px] font-bold uppercase tracking-wider ${index === 0 ? "text-white/60" : "text-[#64748B]"}`}>
+                                    PV array
+                                  </span>
+                                  <span className={`mt-1 block font-poppins font-semibold ${index === 0 ? "text-white" : "text-[#0A1A2F]"}`}>
+                                    {option.configuration.panels
+                                      ? `${option.configuration.panels} ${option.configuration.panelBrand ?? ""}`.trim()
+                                      : option.configuration.solar}
+                                  </span>
+                                </div>
+                                <div>
+                                  <span className={`block font-montserrat text-[10px] font-bold uppercase tracking-wider ${index === 0 ? "text-white/60" : "text-[#64748B]"}`}>
+                                    Price
+                                  </span>
+                                  <span className={`mt-1 block font-montserrat text-base font-extrabold ${index === 0 ? "text-[#FFB800]" : "text-[#0A1A2F]"}`}>
+                                    {formatCurrency(option.price)}
+                                  </span>
+                                </div>
                               </div>
-                            </div>
-                            <div className="mt-3 grid grid-cols-2 gap-3 border-t border-slate-200 pt-3 text-xs sm:grid-cols-4">
-                              <div>
-                                <span className="block font-montserrat font-bold text-slate-800">Inverter</span>
-                                <span className="mt-1 block font-poppins text-slate-600">
-                                  {option.product.powerSize.replace("KW", "kVA")}
-                                </span>
-                              </div>
-                              <div>
-                                <span className="block font-montserrat font-bold text-slate-800">Battery</span>
-                                <span className="mt-1 block font-poppins text-slate-600">
-                                  {option.configuration.battery}
-                                </span>
-                              </div>
-                              <div>
-                                <span className="block font-montserrat font-bold text-slate-800">PV array</span>
-                                <span className="mt-1 block font-poppins text-slate-600">
-                                  {option.configuration.panels
-                                    ? `${option.configuration.panels} ${option.configuration.panelBrand ?? ""}`.trim()
-                                    : option.configuration.solar}
-                                </span>
-                              </div>
-                              <div>
-                                <span className="block font-montserrat font-bold text-slate-800">Price</span>
-                                <span className="mt-1 block font-poppins font-semibold text-slate-800">
-                                  {formatCurrency(option.price)}
-                                </span>
-                              </div>
-                            </div>
-                            <p className="mt-2 font-poppins text-[11px] text-slate-600">
-                              Backup at peak night load:{" "}
-                              {totals.peakNightLoadWatts > 0 ? formatHours(option.backupHours) : "N/A"}
-                            </p>
-                            {!fullyMeets && shortfalls.length > 0 && (
-                              <ul className="mt-2 list-disc space-y-1 rounded-lg bg-amber-50 px-3 py-2 pl-6 font-poppins text-[11px] font-semibold text-amber-800">
-                                {shortfalls.map((shortfall) => (
-                                  <li key={shortfall}>{shortfall}</li>
-                                ))}
-                              </ul>
-                            )}
-                            <Link
-                              to={`/shop/${option.product.slug}`}
-                              state={{ configurationId: option.configuration.id }}
-                              className="mt-2 inline-flex font-montserrat text-xs font-bold text-primary underline decoration-secondary underline-offset-4 hover:text-secondary"
-                            >
-                              View package details
-                            </Link>
-                          </article>
-                        ))}
+                            );
+
+                            return (
+                              <article
+                                key={`${option.product.slug}:${option.configuration.id}`}
+                                className={`relative overflow-hidden rounded-[20px] p-4 shadow-[0_14px_38px_rgba(10,26,47,0.1)] sm:p-5 ${
+                                  index === 0
+                                    ? "bg-[#0A1A2F] text-white"
+                                    : "bg-white text-[#0A1A2F]"
+                                }`}
+                              >
+                                {index === 0 && (
+                                  <div
+                                    aria-hidden="true"
+                                    className="pointer-events-none absolute -left-10 top-4 h-32 w-32 rounded-full bg-[#FFB800]/25 blur-3xl"
+                                  />
+                                )}
+                                <div className="relative">
+                                  <div className="flex flex-wrap items-start justify-between gap-3">
+                                    <div className="min-w-0">
+                                      <span
+                                        className={`inline-flex rounded-full px-3 py-1 font-montserrat text-[10px] font-extrabold uppercase tracking-[0.16em] ${
+                                          index === 0
+                                            ? "bg-[#FFB800] text-[#0A1A2F]"
+                                            : "bg-[#EEF0F3] text-[#64748B]"
+                                        }`}
+                                      >
+                                        {label}
+                                      </span>
+                                      <h4 className={`mt-2 font-montserrat text-base font-extrabold sm:text-lg ${index === 0 ? "text-white" : "text-[#0A1A2F]"}`}>
+                                        {option.product.name}
+                                      </h4>
+                                      <p className={`mt-1 font-poppins text-xs ${index === 0 ? "text-white/70" : "text-[#64748B]"}`}>
+                                        {option.product.tagline}
+                                      </p>
+                                    </div>
+                                  </div>
+                                  {index === 0 ? (
+                                    packageSpecifications
+                                  ) : (
+                                    <details className="group mt-4">
+                                      <summary className="flex w-fit cursor-pointer list-none items-center gap-2 rounded-full bg-[#F7F8FA] px-4 py-2 font-montserrat text-xs font-bold text-[#0A1A2F] marker:hidden">
+                                        Compare
+                                        <Plus className="h-4 w-4 transition-transform group-open:rotate-45" aria-hidden="true" />
+                                      </summary>
+                                      {packageSpecifications}
+                                    </details>
+                                  )}
+                                  <p className={`mt-3 font-poppins text-[11px] ${index === 0 ? "text-white/70" : "text-[#64748B]"}`}>
+                                    Backup at peak night load:{" "}
+                                    {totals.peakNightLoadWatts > 0 ? formatHours(option.backupHours) : "N/A"}
+                                  </p>
+                                  {!fullyMeets && shortfalls.length > 0 && (
+                                    <ul className="mt-3 list-disc space-y-1 rounded-[16px] bg-[#FFF6DF] px-4 py-3 pl-7 font-poppins text-[11px] font-semibold text-[#815000]">
+                                      {shortfalls.map((shortfall) => (
+                                        <li key={shortfall}>{shortfall}</li>
+                                      ))}
+                                    </ul>
+                                  )}
+                                  <Link
+                                    to={`/shop/${option.product.slug}`}
+                                    state={{ configurationId: option.configuration.id }}
+                                    className={`mt-4 inline-flex items-center gap-2 rounded-full px-4 py-2.5 font-montserrat text-xs font-bold transition-colors ${
+                                      index === 0
+                                        ? "bg-[#FFB800] text-[#0A1A2F] hover:bg-[#FFD15C]"
+                                        : "bg-[#0A1A2F] text-white hover:bg-[#17395F]"
+                                    }`}
+                                  >
+                                    See What&apos;s Inside
+                                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                                  </Link>
+                                </div>
+                              </article>
+                            );
+                          })}
                       </div>
                     ) : (
-                      <p className="rounded-xl border border-amber-200 bg-amber-50 p-4 font-poppins text-sm text-amber-800">
+                        <p className="rounded-[20px] bg-[#FFF6DF] p-4 font-poppins text-sm text-[#815000]">
                         {totals.requiresCustomBattery
                           ? "Your night usage needs a custom battery setup. Please contact us for a custom quote."
                           : totals.needsParallelInverters
@@ -1985,99 +2210,113 @@ export function SolarCalculator() {
                   </div>
 
                   {/* View Alternative and customer budget optimization */}
-                  <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-                    <h3 className="font-montserrat text-base font-extrabold text-slate-900">
+                  <details className="group rounded-[20px] border-2 border-dashed border-[#FFB800]/70 bg-white/80 p-4 shadow-[0_10px_28px_rgba(10,26,47,0.05)] sm:p-5">
+                    <summary className="flex cursor-pointer list-none items-center gap-3 font-montserrat text-base font-extrabold text-[#0A1A2F] marker:hidden">
+                      <span className="grid h-8 w-8 place-items-center rounded-full bg-[#FFF6DF] text-[#D97706]">
+                        <Plus className="h-5 w-5 transition-transform group-open:rotate-45" aria-hidden="true" />
+                      </span>
                       View Alternative (more backup)
-                    </h3>
-                    {totals.alternativePackage ? (
-                      <p className="mt-1 font-poppins text-xs text-slate-600">
-                        {totals.alternativePackage.product.name} — {formatCurrency(totals.alternativePackage.price)}.
-                        {totals.peakNightLoadWatts > 0 &&
-                          ` Estimated backup at peak night load is ${formatHours(totals.alternativePackage.backupHours)}.`}
-                      </p>
-                    ) : (
-                      <p className="mt-1 font-poppins text-xs text-slate-600">
-                        No bigger in-stock package meets your requirements.
-                      </p>
-                    )}
-                    {customerBudget !== "" && customerBudget > 0 && !totals.recommendedPackage && (
-                      <p className="mt-3 rounded-lg border border-red-200 bg-red-50 p-3 font-poppins text-xs text-red-800">
-                        No package fully meets the calculated inverter, battery and solar requirements, so there is no safe budget alternative to offer. Please contact an engineer to review a custom design.
-                      </p>
-                    )}
-                    {customerBudget !== "" && customerBudget > 0 && totals.recommendedPackage && customerBudget < totals.completeSystemCost && (
-                      <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 font-poppins text-xs text-amber-900">
-                        <strong>Budget is below the best-value package by {formatCurrency(totals.completeSystemCost - customerBudget)}.</strong>
-                        {totals.budgetAlternative ? (
-                          <>
-                            <p className="mt-1">
-                              Compatible option within budget: {totals.budgetAlternative.product.name} — {formatCurrency(totals.budgetAlternative.price)}.
-                              {totals.peakNightLoadWatts > 0 &&
-                                ` It is estimated to provide ${formatHours(totals.budgetAlternative.backupHours)} of backup at peak night load,`}
-                              {` with ${totals.budgetAlternative.solarCapacityKw.toFixed(2)} kWp of PV and ${totals.budgetAlternative.batteryCapacityKwh.toFixed(1)} kWh of battery.`}
-                            </p>
-                            {totals.budgetAlternativeShortfalls.length > 0 ? (
-                              <ul className="mt-1 list-disc pl-5">
-                                {totals.budgetAlternativeShortfalls.map((shortfall) => (
-                                  <li key={shortfall}>{shortfall}</li>
-                                ))}
-                                <li>
-                                  The best-value package is the upgrade path; the price difference is {formatCurrency(totals.completeSystemCost - totals.budgetAlternative.price)}.
-                                </li>
-                              </ul>
-                            ) : (
+                    </summary>
+                    <div className="pt-4">
+                      {totals.alternativePackage ? (
+                        <p className="font-poppins text-xs text-[#64748B]">
+                          {totals.alternativePackage.product.name} — {formatCurrency(totals.alternativePackage.price)}.
+                          {totals.peakNightLoadWatts > 0 &&
+                            ` Estimated backup at peak night load is ${formatHours(totals.alternativePackage.backupHours)}.`}
+                        </p>
+                      ) : (
+                        <p className="font-poppins text-xs text-[#64748B]">
+                          No bigger in-stock package meets your requirements.
+                        </p>
+                      )}
+                      {customerBudget !== "" && customerBudget > 0 && !totals.recommendedPackage && (
+                        <p className="mt-3 rounded-2xl bg-[#FFF6DF] p-3 font-poppins text-xs text-[#815000]">
+                          No package fully meets the calculated inverter, battery and solar requirements, so there is no safe budget alternative to offer. Please contact an engineer to review a custom design.
+                        </p>
+                      )}
+                      {customerBudget !== "" && customerBudget > 0 && totals.recommendedPackage && customerBudget < totals.completeSystemCost && (
+                        <div className="mt-3 rounded-2xl bg-[#FFF6DF] p-3 font-poppins text-xs text-[#815000]">
+                          <strong>Budget is below the best-value package by {formatCurrency(totals.completeSystemCost - customerBudget)}.</strong>
+                          {totals.budgetAlternative ? (
+                            <>
                               <p className="mt-1">
-                                Upgrade path: the best-value recommended package is {formatCurrency(totals.completeSystemCost - totals.budgetAlternative.price)} more and provides additional system capacity.
+                                Compatible option within budget: {totals.budgetAlternative.product.name} — {formatCurrency(totals.budgetAlternative.price)}.
+                                {totals.peakNightLoadWatts > 0 &&
+                                  ` It is estimated to provide ${formatHours(totals.budgetAlternative.backupHours)} of backup at peak night load,`}
+                                {` with ${totals.budgetAlternative.solarCapacityKw.toFixed(2)} kWp of PV and ${totals.budgetAlternative.batteryCapacityKwh.toFixed(1)} kWh of battery.`}
                               </p>
-                            )}
-                          </>
-                        ) : (
-                          <p className="mt-1">
-                            No inverter-compatible package is available within this budget. We have not substituted an undersized inverter. Increase the budget to at least {formatCurrency(totals.completeSystemCost)} for the best-value package.
-                          </p>
-                        )}
-                      </div>
-                    )}
-                  </section>
+                              {totals.budgetAlternativeShortfalls.length > 0 ? (
+                                <ul className="mt-1 list-disc pl-5">
+                                  {totals.budgetAlternativeShortfalls.map((shortfall) => (
+                                    <li key={shortfall}>{shortfall}</li>
+                                  ))}
+                                  <li>
+                                    The best-value package is the upgrade path; the price difference is {formatCurrency(totals.completeSystemCost - totals.budgetAlternative.price)}.
+                                  </li>
+                                </ul>
+                              ) : (
+                                <p className="mt-1">
+                                  Upgrade path: the best-value recommended package is {formatCurrency(totals.completeSystemCost - totals.budgetAlternative.price)} more and provides additional system capacity.
+                                </p>
+                              )}
+                            </>
+                          ) : (
+                            <p className="mt-1">
+                              No inverter-compatible package is available within this budget. We have not substituted an undersized inverter. Increase the budget to at least {formatCurrency(totals.completeSystemCost)} for the best-value package.
+                            </p>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  </details>
 
                   {/* Dark Banner: Complete Package Price */}
-                  <div className="bg-slate-800 text-white rounded-xl p-5 text-center shadow-md">
-                    <span className="font-poppins italic text-xs text-slate-300 block">
-                      Complete Package Price
-                    </span>
-                    <span className="font-montserrat font-extrabold text-2xl sm:text-3xl text-white tracking-wide block mt-1">
-                      {totals.recommendedPackage ? formatCurrency(totals.completeSystemCost) : "No suitable package"}
-                    </span>
-                    {totals.priceSplit && (
-                      <div className="mt-3 space-y-1 text-xs font-poppins text-slate-300">
-                        <div>Inverter + battery: {formatCurrency(totals.priceSplit.inverterAndBattery)}</div>
-                        <div>Solar panels: {formatCurrency(totals.priceSplit.solar)}</div>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Action Buttons: Add Complete Package to Cart & Chat via WhatsApp */}
-                  <div className="space-y-3 pt-2">
+                  {/* <div className="space-y-3 pt-1">
                     <button
                       type="button"
                       onClick={handleAddToCart}
                       disabled={!totals.recommendedPackage}
-                      className="w-full py-3.5 px-6 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-montserrat font-bold text-sm sm:text-base tracking-wide flex items-center justify-center gap-2.5 shadow-md hover:shadow-lg transition-all active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed"
+                      className="flex w-full items-center justify-center gap-2.5 rounded-[16px] bg-[#FFB800] px-6 py-3.5 font-montserrat text-sm font-extrabold tracking-wide text-[#0A1A2F] shadow-[0_10px_24px_rgba(255,184,0,0.2)] transition-all hover:bg-[#FFD15C] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50 sm:text-base"
                     >
-                      <ShoppingCart className="w-5 h-5" />
+                      <ShoppingCart className="h-5 w-5" />
                       Add Complete Package to Cart
                     </button>
+                  </div> */}
 
-                    <a
-                      href={contactUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="w-full py-3.5 px-6 rounded-xl bg-[#25D366] hover:bg-[#20ba59] text-white font-montserrat font-bold text-sm sm:text-base tracking-wide flex items-center justify-center gap-2.5 shadow-md hover:shadow-lg transition-all active:scale-[0.99]"
-                    >
-                      <MessageCircle className="w-5 h-5 fill-current" />
-                      {totals.requiresCustomBattery ? "Contact Us for Custom Quote" : "Contact Us"}
-                    </a>
+                  <div className="fixed inset-x-0 bottom-0 z-30 border-t border-white/10 bg-[#0A1A2F]/95 px-4 py-3 text-white shadow-[0_-12px_38px_rgba(10,26,47,0.22)] backdrop-blur-xl md:static md:rounded-[20px] md:border-0 md:px-6 md:py-5 md:shadow-[0_16px_40px_rgba(10,26,47,0.14)]">
+                    <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 md:gap-6">
+                      <div className="min-w-0">
+                        <span className="block font-montserrat text-[9px] font-bold uppercase tracking-[0.15em] text-white/65 sm:text-[10px]">
+                          Complete Package Price
+                        </span>
+                        <span className="mt-0.5 block truncate font-montserrat text-lg font-black tracking-tight text-[#FFB800] sm:text-2xl">
+                          {totals.recommendedPackage ? formatCurrency(totals.completeSystemCost) : ""}
+                        </span>
+                        <span className="block font-poppins text-[9px] text-white/60 sm:text-[10px]"></span>
+                        {totals.priceSplit && (
+                          <div className="mt-2 hidden gap-4 font-poppins text-[10px] text-white/65 sm:flex">
+                            <span>Inverter + battery: {formatCurrency(totals.priceSplit.inverterAndBattery)}</span>
+                            <span>Solar panels: {formatCurrency(totals.priceSplit.solar)}</span>
+                          </div>
+                        )}
+                      </div>
+                      <a
+                        href={contactUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex shrink-0 items-center gap-2 rounded-[16px] bg-white px-3.5 py-2.5 font-montserrat text-xs font-extrabold text-[#0A1A2F] shadow-lg transition-colors hover:bg-[#FFF6DF] sm:gap-3 sm:px-5 sm:py-3"
+                      >
+                        <MessageCircle className="h-5 w-5 shrink-0 fill-current text-[#008F70]" aria-hidden="true" />
+                        <span className="text-left">
+                          <span className="block whitespace-nowrap">Get This Package</span>
+                          <span className="mt-0.5 block font-poppins text-[9px] font-medium text-[#64748B] sm:text-[10px]">
+                            Chat on WhatsApp
+                          </span>
+                        </span>
+                      </a>
+                    </div>
                   </div>
+                  <div className="h-16 md:hidden" aria-hidden="true" />
 
                   {/* Cart Success Toast */}
                   <AnimatePresence>
@@ -2094,14 +2333,7 @@ export function SolarCalculator() {
                     )}
                   </AnimatePresence>
                 </section>
-              ) : (
-                <p
-                  role="status"
-                  className="rounded-xl border border-dashed border-slate-300 bg-slate-50/80 px-4 py-6 text-center font-poppins text-sm text-slate-600"
-                >
-                  Add appliances to see live recommendations
-                </p>
-              )}
+              ) : null}
             </div>
           </div>
         </div>
