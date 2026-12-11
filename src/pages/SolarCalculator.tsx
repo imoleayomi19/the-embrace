@@ -1725,7 +1725,8 @@ export function SolarCalculator() {
                       className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-primary/40 shadow-sm"
                     >
                       <option value="Residential">Residential</option>
-                      <option value="Commercial">Commercial</option>
+                      <option value="Commercial">Commercial & Industrial</option>
+                      <option value="Commercial">Mini Grid</option>
                     </select>
                   </div>
                   <div>
