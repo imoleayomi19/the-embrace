@@ -17,6 +17,7 @@ import {
   Loader2,
   Moon,
   Plus,
+  Printer,
   ShoppingCart,
   MessageCircle,
   Sparkles,
@@ -39,6 +40,12 @@ import {
 
 // Type definitions
 type PowerUnit = "W" | "HP" | "BTU/h";
+type ApplianceUnit = PowerUnit | "KG" | "Inches";
+type AcType = "Inverter" | "Non-Inverter";
+type WashingMachineType = "Top-Load" | "Front-Load";
+type PrinterType = "Laser" | "Inkjet";
+type ApplianceKind = "airConditioner" | "washingMachine" | "television" | "printer";
+type MultiRowApplianceKind = "airConditioner" | "washingMachine" | "printer";
 type Usage = "day" | "night" | "both";
 
 type Appliance = {
@@ -46,7 +53,13 @@ type Appliance = {
   name: string;
   quantity: number;
   watts: number;
-  powerUnit: PowerUnit;
+  powerValue: number;
+  powerUnit: ApplianceUnit;
+  kind?: ApplianceKind;
+  acType?: AcType;
+  washingMachineType?: WashingMachineType;
+  printerType?: PrinterType;
+  wattsOverridden?: boolean;
   usage: Usage;
   dayHours: number;
   nightHours: number;
@@ -89,6 +102,7 @@ const APPLIANCE_PRESETS: Preset[] = [
   { name: "Home Theatre", watts: 150, usage: "night", dayHours: 0, nightHours: 4, iconKey: "homeTheatre" },
   { name: "Decoder", watts: 30, usage: "both", dayHours: 2, nightHours: 6, iconKey: "decoder" },
   { name: "Water Dispenser", watts: 500, usage: "both", dayHours: 2, nightHours: 2, iconKey: "waterDispenser" },
+  { name: "Printer", watts: 60, usage: "day", dayHours: 1, nightHours: 0, iconKey: "printer" },
 ];
 
 const NIGERIAN_LOCATIONS = [
@@ -135,6 +149,8 @@ const NIGERIAN_LOCATIONS = [
 // Vector Appliance Graphics matching real home appliances
 function ApplianceGraphic({ iconKey }: { iconKey: string }) {
   switch (iconKey) {
+    case "printer":
+      return <Printer className="w-11 h-11 text-slate-700" strokeWidth={1.8} />;
     case "fan":
       return (
         <svg viewBox="0 0 48 48" className="w-11 h-11 text-slate-700" fill="none">
@@ -310,6 +326,96 @@ const WATTS_PER_UNIT: Record<PowerUnit, number> = {
   HP: 746,
   "BTU/h": 0.293071,
 };
+
+const AC_HP_WATTS: Record<AcType, [number, number][]> = {
+  "Non-Inverter": [
+    [1, 900],
+    [1.5, 1200],
+    [2, 1800],
+    [2.5, 2400],
+    [3, 2800],
+    [5, 4500],
+  ],
+  Inverter: [
+    [1, 600],
+    [1.5, 800],
+    [2, 1200],
+    [2.5, 1600],
+    [3, 1800],
+    [5, 3200],
+  ],
+};
+
+const WASHING_MACHINE_WATTS: Record<WashingMachineType, [number, number][]> = {
+  "Top-Load": [
+    [6, 400],
+    [8, 500],
+    [10, 550],
+    [12, 600],
+  ],
+  "Front-Load": [
+    [6, 1200],
+    [8, 1500],
+    [10, 1700],
+    [12, 1800],
+  ],
+};
+
+const TELEVISION_INCHES_WATTS: [number, number][] = [
+  [32, 40],
+  [43, 65],
+  [55, 100],
+  [65, 120],
+  [75, 150],
+];
+
+function interpolate(points: [number, number][], value: number): number {
+  let lower = points[0];
+  let upper = points[1];
+
+  if (value <= points[0][0]) {
+    upper = points[1];
+  } else if (value >= points[points.length - 1][0]) {
+    lower = points[points.length - 2];
+    upper = points[points.length - 1];
+  } else {
+    for (let index = 1; index < points.length; index += 1) {
+      if (value <= points[index][0]) {
+        lower = points[index - 1];
+        upper = points[index];
+        break;
+      }
+    }
+  }
+
+  const ratio = (value - lower[0]) / (upper[0] - lower[0]);
+  return lower[1] + ratio * (upper[1] - lower[1]);
+}
+
+function getEstimatedWashingWatts(type: WashingMachineType, kg: number): number {
+  return interpolate(WASHING_MACHINE_WATTS[type], kg);
+}
+
+function getPowerValueWatts(item: Appliance, value = item.powerValue): number {
+  if (item.kind === "airConditioner") {
+    if (item.powerUnit === "HP") {
+      return interpolate(AC_HP_WATTS[item.acType ?? "Non-Inverter"], value);
+    }
+    if (item.powerUnit === "BTU/h") return value / 9;
+  }
+  if (item.kind === "washingMachine" && item.powerUnit === "KG") {
+    return item.wattsOverridden
+      ? item.watts
+      : getEstimatedWashingWatts(item.washingMachineType ?? "Top-Load", value);
+  }
+  if (item.kind === "television" && item.powerUnit === "Inches") {
+    return interpolate(TELEVISION_INCHES_WATTS, value);
+  }
+  if (item.powerUnit === "HP" || item.powerUnit === "BTU/h") {
+    return powerToWatts(value, item.powerUnit);
+  }
+  return value;
+}
 
 // ---------------------------------------------------------------------------
 // DAY / NIGHT SIZING CONSTANTS
@@ -560,6 +666,31 @@ function findPreset(name: string): Preset | undefined {
   return APPLIANCE_PRESETS.find((preset) => preset.name.toLowerCase() === name.toLowerCase());
 }
 
+function getApplianceKind(name: string): ApplianceKind | undefined {
+  switch (name.toLowerCase()) {
+    case "air conditioner":
+      return "airConditioner";
+    case "washing machine":
+      return "washingMachine";
+    case "television":
+      return "television";
+    case "printer":
+      return "printer";
+    default:
+      return undefined;
+  }
+}
+
+const MULTI_ROW_APPLIANCE_KINDS: ReadonlySet<MultiRowApplianceKind> = new Set([
+  "airConditioner",
+  "washingMachine",
+  "printer",
+]);
+
+function isMultiRowAppliance(kind?: ApplianceKind): kind is MultiRowApplianceKind {
+  return kind !== undefined && MULTI_ROW_APPLIANCE_KINDS.has(kind as MultiRowApplianceKind);
+}
+
 function clampHours(value: number): number {
   return Math.max(0, Math.min(MAX_HOURS_PER_PERIOD, value));
 }
@@ -581,6 +712,10 @@ function handleIntegerPaste(
 }
 
 function clampInteger(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value));
+}
+
+function clampNumber(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }
 
@@ -635,7 +770,7 @@ export function SolarCalculator() {
   const [customName, setCustomName] = useState<string>("");
   const [customWatts, setCustomWatts] = useState<number>(150);
   const [customPowerDraft, setCustomPowerDraft] = useState<string | null>(null);
-  const [customPowerUnit, setCustomPowerUnit] = useState<PowerUnit>("W");
+  const customPowerUnit: PowerUnit = "W";
   const [customUsage, setCustomUsage] = useState<Usage>("both");
   const [customDayHours, setCustomDayHours] = useState<number>(3);
   const [customNightHours, setCustomNightHours] = useState<number>(3);
@@ -657,18 +792,30 @@ export function SolarCalculator() {
     appliances.forEach((item) => {
       const quantityDraft = numericDrafts[`${item.id}:quantity`];
       const wattsDraft = numericDrafts[`${item.id}:watts`];
+      const wattsOverrideDraft = numericDrafts[`${item.id}:wattsOverride`];
       const dayHoursDraft = numericDrafts[`${item.id}:dayHours`];
       const nightHoursDraft = numericDrafts[`${item.id}:nightHours`];
-      const calculationItem = {
+      const powerValue =
+        wattsDraft === undefined
+          ? item.powerValue
+          : Number.parseFloat(wattsDraft || "0");
+      const hasWattOverride = item.kind === "washingMachine" && item.powerUnit === "KG";
+      const conversionItem = {
         ...item,
+        powerValue,
+        wattsOverridden: wattsDraft === undefined ? item.wattsOverridden : false,
+      };
+      const calculationItem = {
+        ...conversionItem,
         quantity:
           quantityDraft === undefined
             ? item.quantity
             : Number.parseInt(quantityDraft || "0", 10),
-        watts:
-          wattsDraft === undefined
-            ? item.watts
-            : powerToWatts(Number.parseInt(wattsDraft || "0", 10), item.powerUnit),
+        watts: hasWattOverride
+          ? wattsOverrideDraft === undefined
+            ? getPowerValueWatts(conversionItem, powerValue)
+            : Number.parseFloat(wattsOverrideDraft || "0")
+          : getPowerValueWatts(conversionItem, powerValue),
         dayHours:
           dayHoursDraft === undefined
             ? item.dayHours
@@ -826,34 +973,55 @@ export function SolarCalculator() {
     };
   }, [appliances, customerBudget, customerBudgetDraft, numericDrafts]);
 
-  // Click to add preset
+  function createPresetAppliance(preset: Preset, presetKind?: ApplianceKind): Appliance {
+    return {
+      id: `appliance-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
+      name: preset.name,
+      quantity: 1,
+      watts: preset.watts,
+      powerValue: preset.watts,
+      powerUnit: "W",
+      ...(presetKind ? { kind: presetKind } : {}),
+      ...(preset.name === "Air Conditioner" ? { acType: "Non-Inverter" as const } : {}),
+      ...(preset.name === "Washing Machine"
+        ? { washingMachineType: "Top-Load" as const }
+        : {}),
+      ...(preset.name === "Printer" ? { printerType: "Inkjet" as const } : {}),
+      usage: preset.usage,
+      dayHours: preset.dayHours,
+      nightHours: preset.nightHours,
+      iconKey: preset.iconKey,
+    };
+  }
+
+  // Click Step 1 card to add preset (or increment Qty on all existing rows for that appliance)
   function handleAddPreset(preset: Preset) {
     setHasCalculated(false);
     setRecommendationError(null);
+    const presetKind = getApplianceKind(preset.name);
     setAppliances((prev) => {
-      const existing = prev.find((item) => item.name.toLowerCase() === preset.name.toLowerCase());
-      if (existing) {
+      const isMatchingItem = (item: Appliance) =>
+        presetKind
+          ? item.kind === presetKind
+          : item.name.toLowerCase() === preset.name.toLowerCase();
+      if (prev.some(isMatchingItem)) {
         return prev.map((item) =>
-          item.id === existing.id
+          isMatchingItem(item)
             ? { ...item, quantity: Math.min(100, item.quantity + 1) }
             : item
         );
       }
-      return [
-        ...prev,
-        {
-          id: `appliance-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
-          name: preset.name,
-          quantity: 1,
-          watts: preset.watts,
-          powerUnit: "W",
-          usage: preset.usage,
-          dayHours: preset.dayHours,
-          nightHours: preset.nightHours,
-          iconKey: preset.iconKey,
-        },
-      ];
+      return [...prev, createPresetAppliance(preset, presetKind)];
     });
+  }
+
+  // Click bottom-right "+" icon on AC / WM / Printer box in Step 1 to create 1 new independent row
+  function handleAddNewMultiRowPreset(preset: Preset) {
+    setHasCalculated(false);
+    setRecommendationError(null);
+    const presetKind = getApplianceKind(preset.name);
+    if (!isMultiRowAppliance(presetKind)) return;
+    setAppliances((prev) => [...prev, createPresetAppliance(preset, presetKind)]);
   }
 
   // Click red badge to reduce
@@ -861,7 +1029,13 @@ export function SolarCalculator() {
     setHasCalculated(false);
     setRecommendationError(null);
     setAppliances((prev) => {
-      const existing = prev.find((item) => item.name.toLowerCase() === presetName.toLowerCase());
+      const presetKind = getApplianceKind(presetName);
+      const matching = prev.filter((item) =>
+        presetKind
+          ? item.kind === presetKind
+          : item.name.toLowerCase() === presetName.toLowerCase()
+      );
+      const existing = matching[matching.length - 1];
       if (!existing) return prev;
       if (existing.quantity <= 1) {
         return prev.filter((item) => item.id !== existing.id);
@@ -874,8 +1048,14 @@ export function SolarCalculator() {
 
   // Get active quantity for badge display
   function getQuantity(presetName: string): number {
-    const found = appliances.find((item) => item.name.toLowerCase() === presetName.toLowerCase());
-    return found ? found.quantity : 0;
+    const presetKind = getApplianceKind(presetName);
+    return appliances
+      .filter((item) =>
+        presetKind
+          ? item.kind === presetKind
+          : item.name.toLowerCase() === presetName.toLowerCase()
+      )
+      .reduce((total, item) => total + item.quantity, 0);
   }
 
   // Clear all
@@ -900,9 +1080,12 @@ export function SolarCalculator() {
         watts: customPowerDraft === null
           ? customWatts
           : powerToWatts(
-              clampInteger(Number.parseInt(customPowerDraft || "0", 10), 0, 100000),
+              clampNumber(Number.parseFloat(customPowerDraft || "0"), 0, 100000),
               customPowerUnit
             ),
+        powerValue: customPowerDraft === null
+          ? wattsToPower(customWatts, customPowerUnit)
+          : Number.parseFloat(customPowerDraft || "0"),
         powerUnit: customPowerUnit,
         usage: customUsage,
         dayHours:
@@ -929,6 +1112,26 @@ export function SolarCalculator() {
     setShowAddCustom(false);
   }
 
+  // Duplicate single row in Step 2 (AC, Washing Machine, Printer only)
+  function handleDuplicateAppliance(id: string) {
+    setHasCalculated(false);
+    setRecommendationError(null);
+    setAppliances((prev) => {
+      const sourceIndex = prev.findIndex((item) => item.id === id);
+      if (sourceIndex === -1) return prev;
+      const source = prev[sourceIndex];
+      if (!isMultiRowAppliance(source.kind)) return prev;
+      const duplicate: Appliance = {
+        ...source,
+        id: `appliance-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
+        quantity: 1,
+      };
+      const next = [...prev];
+      next.splice(sourceIndex + 1, 0, duplicate);
+      return next;
+    });
+  }
+
   // Remove single row in Step 2
   function handleRemoveAppliance(id: string) {
     setHasCalculated(false);
@@ -941,16 +1144,13 @@ export function SolarCalculator() {
   // Update row in Step 2
   function handleUpdateRow(
     id: string,
-    field: "name" | "quantity" | "watts" | "dayHours" | "nightHours",
+    field: "name" | "quantity" | "dayHours" | "nightHours",
     value: string | number
   ) {
     setHasCalculated(false);
     setAppliances((prev) =>
       prev.map((item) => {
         if (item.id !== id) return item;
-        if (field === "watts") {
-          return { ...item, watts: powerToWatts(Number(value), item.powerUnit) };
-        }
         if (field === "dayHours" || field === "nightHours") {
           return { ...item, [field]: clampHours(Number(value)) };
         }
@@ -961,7 +1161,7 @@ export function SolarCalculator() {
 
   function handleNumericRowChange(
     id: string,
-    field: "quantity" | "watts" | "dayHours" | "nightHours",
+    field: "quantity" | "dayHours" | "nightHours",
     rawValue: string
   ) {
     const value = rawValue.replace(/\D/g, "");
@@ -969,9 +1169,63 @@ export function SolarCalculator() {
     setNumericDrafts((prev) => ({ ...prev, [`${id}:${field}`]: value }));
   }
 
+  function handlePowerValueChange(id: string, rawValue: string) {
+    setHasCalculated(false);
+    setNumericDrafts((prev) => ({ ...prev, [`${id}:watts`]: rawValue }));
+  }
+
+  function handleWashingWattsOverrideChange(id: string, rawValue: string) {
+    setHasCalculated(false);
+    setNumericDrafts((prev) => ({ ...prev, [`${id}:wattsOverride`]: rawValue }));
+  }
+
+  function commitPowerValue(id: string, fallback: number) {
+    const key = `${id}:watts`;
+    const rawValue = numericDrafts[key];
+    if (rawValue === undefined) return;
+    const value = rawValue === "" ? 0 : Number.parseFloat(rawValue);
+    const safeValue = clampNumber(Number.isFinite(value) ? value : fallback, 0, 100000);
+    setNumericDrafts((prev) => {
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
+    setAppliances((prev) =>
+      prev.map((item) => {
+        if (item.id !== id) return item;
+        const updated = {
+          ...item,
+          powerValue: safeValue,
+          ...(item.kind === "washingMachine" && item.powerUnit === "KG"
+            ? { wattsOverridden: false }
+            : {}),
+        };
+        return { ...updated, watts: getPowerValueWatts(updated) };
+      })
+    );
+  }
+
+  function commitWashingWattsOverride(id: string, fallback: number) {
+    const key = `${id}:wattsOverride`;
+    const rawValue = numericDrafts[key];
+    if (rawValue === undefined) return;
+    const value = rawValue === "" ? 0 : Number.parseFloat(rawValue);
+    const watts = clampNumber(Number.isFinite(value) ? value : fallback, 0, 100000);
+    setNumericDrafts((prev) => {
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
+    setAppliances((prev) =>
+      prev.map((item) =>
+        item.id === id ? { ...item, watts, wattsOverridden: true } : item
+      )
+    );
+  }
+
   function commitNumericRow(
     id: string,
-    field: "quantity" | "watts" | "dayHours" | "nightHours",
+    field: "quantity" | "dayHours" | "nightHours",
     min: number,
     max: number,
     fallback: number
@@ -991,16 +1245,15 @@ export function SolarCalculator() {
   }
 
   function handleCustomPowerChange(rawValue: string) {
-    const value = rawValue.replace(/\D/g, "");
-    setCustomPowerDraft(value);
+    setCustomPowerDraft(rawValue);
   }
 
   function commitCustomPower() {
     const rawValue =
-      customPowerDraft ?? String(Math.round(wattsToPower(customWatts, customPowerUnit)));
-    const value = Number.parseInt(rawValue || "0", 10);
+      customPowerDraft ?? String(wattsToPower(customWatts, customPowerUnit));
+    const value = Number.parseFloat(rawValue || "0");
     setCustomWatts(
-      powerToWatts(clampInteger(Number.isNaN(value) ? 0 : value, 0, 100000), customPowerUnit)
+      powerToWatts(clampNumber(Number.isNaN(value) ? 0 : value, 0, 100000), customPowerUnit)
     );
     if (rawValue !== "") setCustomPowerDraft(null);
   }
@@ -1041,15 +1294,66 @@ export function SolarCalculator() {
     if (customerBudgetDraft !== "") setCustomerBudgetDraft(null);
   }
 
-  function handleUpdatePowerUnit(id: string, powerUnit: PowerUnit) {
+  function handleUpdateApplianceUnit(id: string, powerUnit: ApplianceUnit) {
     setHasCalculated(false);
     setNumericDrafts((prev) => {
       const next = { ...prev };
       delete next[`${id}:watts`];
+      delete next[`${id}:wattsOverride`];
       return next;
     });
     setAppliances((prev) =>
-      prev.map((item) => (item.id === id ? { ...item, powerUnit } : item))
+      prev.map((item) => {
+        if (item.id !== id) return item;
+        const currentWatts = getPowerValueWatts(item);
+        let powerValue = currentWatts;
+        if (item.kind === "airConditioner" && powerUnit === "HP") powerValue = 1;
+        if (item.kind === "airConditioner" && powerUnit === "BTU/h") powerValue = 9000;
+        if (item.kind === "washingMachine" && powerUnit === "KG") powerValue = 8;
+        if (item.kind === "television" && powerUnit === "Inches") powerValue = 65;
+        const updated = {
+          ...item,
+          powerUnit,
+          powerValue,
+          wattsOverridden: false,
+        };
+        return { ...updated, watts: getPowerValueWatts(updated) };
+      })
+    );
+  }
+
+  function handleUpdateAcType(id: string, acType: AcType) {
+    setHasCalculated(false);
+    setAppliances((prev) =>
+      prev.map((item) => {
+        if (item.id !== id) return item;
+        const updated = { ...item, acType };
+        return { ...updated, watts: getPowerValueWatts(updated) };
+      })
+    );
+  }
+
+  function handleUpdateWashingMachineType(id: string, washingMachineType: WashingMachineType) {
+    setHasCalculated(false);
+    setAppliances((prev) =>
+      prev.map((item) => {
+        if (item.id !== id) return item;
+        const updated = { ...item, washingMachineType };
+        return {
+          ...updated,
+          watts: getPowerValueWatts(updated),
+        };
+      })
+    );
+  }
+
+  function handleUpdatePrinterType(id: string, printerType: PrinterType) {
+    const watts = printerType === "Laser" ? 500 : 60;
+    setHasCalculated(false);
+    setAppliances((prev) =>
+      prev.map((item) =>
+        item.id === id ? { ...item, printerType, watts, powerValue: watts } : item
+      )
     );
   }
 
@@ -1227,11 +1531,12 @@ const inverterText =
                   </h2>
                 </div>
 
-                {/* Grid of 18 Real Home Appliances */}
+                {/* Grid of available home appliances */}
                 <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-9 gap-2.5 sm:gap-3 pt-1">
                   {APPLIANCE_PRESETS.map((preset) => {
                     const qty = getQuantity(preset.name);
                     const isSelected = qty > 0;
+                    const isMultiRow = isMultiRowAppliance(getApplianceKind(preset.name));
 
                     return (
                       <div
@@ -1255,6 +1560,22 @@ const inverterText =
                           >
                             {qty}
                           </span>
+                        )}
+
+                        {/* Bottom-Right "+" Icon (AC, Washing Machine, Printer only) */}
+                        {isSelected && isMultiRow && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleAddNewMultiRowPreset(preset);
+                            }}
+                            title={`Add another ${preset.name} type`}
+                            aria-label={`Add another ${preset.name} row`}
+                            className="absolute -bottom-2 -right-2 w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-primary text-white flex items-center justify-center shadow-md hover:bg-primary/90 hover:scale-110 active:scale-95 transition-transform z-10"
+                          >
+                            <Plus className="w-3 h-3 sm:w-3.5 sm:h-3.5" aria-hidden="true" />
+                          </button>
                         )}
 
                         {/* Graphic Icon (Medium Size) */}
@@ -1318,18 +1639,15 @@ const inverterText =
                         <div>
                           <label className="block text-slate-500 mb-1">Power per item</label>
                           <input
-                            type="text"
-                            inputMode="numeric"
-                            pattern="[0-9]*"
+                            type="number"
+                            step="0.1"
                             autoComplete="off"
                             min="0"
                             max="100000"
                             value={
                               customPowerDraft ??
-                              String(Math.round(wattsToPower(customWatts, customPowerUnit)))
+                              String(wattsToPower(customWatts, customPowerUnit))
                             }
-                            onKeyDown={handleIntegerKeyDown}
-                            onPaste={(e) => handleIntegerPaste(e, handleCustomPowerChange)}
                             onChange={(e) => handleCustomPowerChange(e.target.value)}
                             onBlur={commitCustomPower}
                             className="w-full px-3 py-2 rounded-lg border border-slate-300 text-slate-800 focus:outline-none focus:ring-2 focus:ring-primary/40 text-xs"
@@ -1337,19 +1655,9 @@ const inverterText =
                         </div>
                         <div>
                           <label className="block text-slate-500 mb-1">Unit of measurement</label>
-                          <select
-                            value={customPowerUnit}
-                            onChange={(e) => {
-                              commitCustomPower();
-                              setCustomPowerDraft(null);
-                              setCustomPowerUnit(e.target.value as PowerUnit);
-                            }}
-                            className="w-full px-3 py-2 rounded-lg border border-slate-300 text-slate-800 focus:outline-none focus:ring-2 focus:ring-primary/40 text-xs"
-                          >
-                            <option value="W">Watts (W)</option>
-                            <option value="HP">Horsepower (HP)</option>
-                            <option value="BTU/h">BTU per hour (BTU/h)</option>
-                          </select>
+                          <span className="block w-full px-3 py-2 rounded-lg border border-slate-300 bg-slate-50 text-slate-800 text-xs">
+                            Watts (W)
+                          </span>
                         </div>
                         <div>
                           <label className="block text-slate-500 mb-1">Usage</label>
@@ -1420,10 +1728,7 @@ const inverterText =
                           />
                         </div>
                         <p className="sm:col-span-5 text-[10px] leading-relaxed text-slate-500">
-                          Calculations use watts automatically (1 HP ≈ 746 W; 1 BTU/h ≈ 0.293 W).
-                          BTU/h and horsepower on air conditioners describe cooling capacity, not
-                          electrical input. Use the electrical input rating if available;
-                          conversions are estimates.
+                          Enter the appliance's rated power in watts. Power values can include decimals.
                         </p>
                         <div className="sm:col-span-5">
                           <button
@@ -1465,8 +1770,8 @@ const inverterText =
                     <p className="font-poppins text-[11px] leading-relaxed text-slate-500">
                       Enter the number and power rating for each appliance, then choose when it is used.
                       Day-time use is covered by solar; night-time use is covered by the battery. Hours can be
-                      entered up to {MAX_HOURS_PER_PERIOD} per period. For air conditioners, BTU/h and HP describe
-                      cooling capacity, so use the electrical input rating if available.
+                      entered up to {MAX_HOURS_PER_PERIOD} per period. Special appliance units are converted to
+                      estimated electrical watts where needed.
                     </p>
                     <div className="hidden sm:grid grid-cols-12 gap-2 sm:gap-3 items-center px-2.5 sm:px-3 border border-transparent text-[11px] font-semibold text-slate-500">
                       <span className="col-span-3 pl-3">Appliance name</span>
@@ -1478,22 +1783,87 @@ const inverterText =
                       <span className="col-span-1 text-center">Night hrs</span>
                       <span className="col-span-1" aria-hidden="true" />
                     </div>
-                    {appliances.map((item) => (
+                    {appliances.map((item, index) => {
+                      const isMultiRow = isMultiRowAppliance(item.kind);
+                      const rowTypeNumber = isMultiRow
+                        ? appliances
+                            .slice(0, index)
+                            .filter((entry) => entry.kind === item.kind)
+                            .length + 1
+                        : 0;
+                      const powerValue = numericDrafts[`${item.id}:watts`] === undefined
+                        ? item.powerValue
+                        : Number.parseFloat(numericDrafts[`${item.id}:watts`] || "0");
+                      const washingEstimate = item.kind === "washingMachine"
+                        ? getEstimatedWashingWatts(
+                            item.washingMachineType ?? "Top-Load",
+                            powerValue
+                          )
+                        : 0;
+                      return (
                       <div
                         key={item.id}
-                        className="grid grid-cols-6 sm:grid-cols-12 gap-2 sm:gap-3 items-center bg-slate-50/90 border border-slate-200/90 p-2.5 sm:p-3 rounded-xl text-xs font-poppins"
+                        className="space-y-1"
                       >
+                        <div className="grid grid-cols-6 sm:grid-cols-12 gap-2 sm:gap-3 items-center bg-slate-50/90 border border-slate-200/90 p-2.5 sm:p-3 rounded-xl text-xs font-poppins">
                         {/* Appliance Name */}
                         <div className="col-span-6 sm:col-span-3">
                           <label className="text-[10px] text-slate-400 font-semibold block sm:hidden">
-                            Appliance name
+                            Appliance name{isMultiRow ? ` · Type ${rowTypeNumber}` : ""}
                           </label>
+                          {isMultiRow && (
+                            <span className="hidden sm:block text-[10px] text-slate-400 font-semibold">
+                              Type {rowTypeNumber}
+                            </span>
+                          )}
                           <input
                             type="text"
                             value={item.name}
                             onChange={(e) => handleUpdateRow(item.id, "name", e.target.value)}
                             className="w-full bg-white border border-slate-300 rounded-lg px-3 py-1.5 text-slate-800 font-medium focus:outline-none focus:ring-1 focus:ring-primary"
                           />
+                          {item.kind === "airConditioner" && (
+                            <select
+                              aria-label="AC Type"
+                              value={item.acType ?? "Non-Inverter"}
+                              onChange={(e) =>
+                                handleUpdateAcType(item.id, e.target.value as AcType)
+                              }
+                              className="mt-1 w-full bg-white border border-slate-300 rounded-lg px-2 py-1.5 text-slate-800 font-medium focus:outline-none focus:ring-1 focus:ring-primary"
+                            >
+                              <option value="Inverter">Inverter</option>
+                              <option value="Non-Inverter">Non-Inverter</option>
+                            </select>
+                          )}
+                          {item.kind === "washingMachine" && item.powerUnit === "KG" && (
+                            <select
+                              aria-label="Washing machine type"
+                              value={item.washingMachineType ?? "Top-Load"}
+                              onChange={(e) =>
+                                handleUpdateWashingMachineType(
+                                  item.id,
+                                  e.target.value as WashingMachineType
+                                )
+                              }
+                              className="mt-1 w-full bg-white border border-slate-300 rounded-lg px-2 py-1.5 text-slate-800 font-medium focus:outline-none focus:ring-1 focus:ring-primary"
+                            >
+                              <option value="Top-Load">Top-Load</option>
+                              <option value="Front-Load">Front-Load</option>
+                            </select>
+                          )}
+                          {item.kind === "printer" && (
+                            <select
+                              aria-label="Printer type"
+                              value={item.printerType ?? "Inkjet"}
+                              onChange={(e) =>
+                                handleUpdatePrinterType(item.id, e.target.value as PrinterType)
+                              }
+                              className="mt-1 w-full bg-white border border-slate-300 rounded-lg px-2 py-1.5 text-slate-800 font-medium focus:outline-none focus:ring-1 focus:ring-primary"
+                            >
+                              <option value="Laser">Laser</option>
+                              <option value="Inkjet">Inkjet</option>
+                            </select>
+                          )}
                         </div>
 
                         {/* Qty */}
@@ -1528,39 +1898,86 @@ const inverterText =
                         {/* Power per item */}
                         <div className="col-span-2 sm:col-span-2">
                           <label className="text-[10px] text-slate-400 font-semibold block sm:hidden">
-                            Power per item
+                            {item.kind === "washingMachine" && item.powerUnit === "KG"
+                              ? "Capacity"
+                              : "Power per item"}
                           </label>
                           <input
-                            type="text"
-                            inputMode="numeric"
-                            pattern="[0-9]*"
+                            type="number"
+                            step="0.1"
                             autoComplete="off"
                             min="0"
                             max="100000"
-                            value={
-                              numericDrafts[`${item.id}:watts`] ??
-                              String(Math.round(wattsToPower(item.watts, item.powerUnit)))
+                            list={
+                              item.kind === "airConditioner" && item.powerUnit === "HP"
+                                ? `hp-options-${item.id}`
+                                : undefined
                             }
-                            onKeyDown={handleIntegerKeyDown}
-                            onPaste={(e) =>
-                              handleIntegerPaste(e, (value) =>
-                                handleNumericRowChange(item.id, "watts", value)
-                              )
-                            }
+                            value={numericDrafts[`${item.id}:watts`] ?? String(item.powerValue)}
                             onChange={(e) =>
-                              handleNumericRowChange(item.id, "watts", e.target.value)
+                              handlePowerValueChange(item.id, e.target.value)
                             }
-                            onBlur={() =>
-                              commitNumericRow(
-                                item.id,
-                                "watts",
-                                0,
-                                100000,
-                                Math.round(wattsToPower(item.watts, item.powerUnit))
-                              )
-                            }
+                            onBlur={() => commitPowerValue(item.id, item.powerValue)}
                             className="w-full bg-white border border-slate-300 rounded-lg px-2 py-1.5 text-center text-slate-800 font-medium focus:outline-none focus:ring-1 focus:ring-primary"
                           />
+                          {item.kind === "airConditioner" &&
+                            (item.powerUnit === "HP" || item.powerUnit === "BTU/h") && (
+                              <p className="mt-1 text-[10px] text-slate-500">
+                                = {Math.round(getPowerValueWatts(item, powerValue)).toLocaleString()}W
+                              </p>
+                            )}
+                          {item.kind === "television" && item.powerUnit === "Inches" && (
+                            <p className="mt-1 text-[10px] text-slate-500">
+                              = {Math.round(getPowerValueWatts(item, powerValue)).toLocaleString()}W
+                            </p>
+                          )}
+                          {item.kind === "washingMachine" && item.powerUnit === "W" && (
+                            <p className="mt-1 text-[10px] leading-tight text-slate-500">
+                              Check back sticker for Rated Power. Example: 1.2kW = 1200W
+                            </p>
+                          )}
+                          {item.kind === "washingMachine" && item.powerUnit === "KG" && (
+                            <>
+                              <p className="mt-1 text-[10px] text-slate-500">
+                                {Math.round(washingEstimate).toLocaleString()}W (Estimated)
+                              </p>
+                              <label className="mt-1 flex items-center gap-1 text-[10px] text-slate-500">
+                                Override W
+                                <input
+                                  type="number"
+                                  step="0.1"
+                                  min="0"
+                                  max="100000"
+                                  aria-label="Override estimated washing machine watts"
+                                  value={
+                                    numericDrafts[`${item.id}:wattsOverride`] ??
+                                    String(
+                                      Math.round(
+                                        item.wattsOverridden ? item.watts : washingEstimate
+                                      )
+                                    )
+                                  }
+                                  onChange={(e) =>
+                                    handleWashingWattsOverrideChange(item.id, e.target.value)
+                                  }
+                                  onBlur={() =>
+                                    commitWashingWattsOverride(
+                                      item.id,
+                                      item.wattsOverridden ? item.watts : washingEstimate
+                                    )
+                                  }
+                                  className="min-w-0 w-16 bg-white border border-slate-300 rounded px-1 py-0.5 text-center text-slate-800"
+                                />
+                              </label>
+                            </>
+                          )}
+                          {item.kind === "printer" && (
+                            <p className="mt-1 text-[10px] leading-tight text-slate-500">
+                              {item.printerType === "Laser"
+                                ? "Toner + heater; fast, for office/business centre."
+                                : "Liquid ink; small and slow, for house."}
+                            </p>
+                          )}
                         </div>
 
                         {/* Unit of measurement */}
@@ -1568,17 +1985,43 @@ const inverterText =
                           <label className="text-[10px] text-slate-400 font-semibold block sm:hidden">
                             Unit
                           </label>
-                          <select
-                            value={item.powerUnit}
-                            onChange={(e) =>
-                              handleUpdatePowerUnit(item.id, e.target.value as PowerUnit)
-                            }
-                            className="w-full bg-white border border-slate-300 rounded-lg px-1 py-1.5 text-center text-slate-800 font-medium focus:outline-none focus:ring-1 focus:ring-primary"
-                          >
-                            <option value="W">W</option>
-                            <option value="HP">HP</option>
-                            <option value="BTU/h">BTU/h</option>
-                          </select>
+                          {item.kind === "airConditioner" ||
+                          item.kind === "washingMachine" ||
+                          item.kind === "television" ? (
+                            <select
+                              value={item.powerUnit}
+                              onChange={(e) =>
+                                handleUpdateApplianceUnit(
+                                  item.id,
+                                  e.target.value as ApplianceUnit
+                                )
+                              }
+                              className="w-full bg-white border border-slate-300 rounded-lg px-1 py-1.5 text-center text-slate-800 font-medium focus:outline-none focus:ring-1 focus:ring-primary"
+                            >
+                              <option value="W">W</option>
+                              {item.kind === "airConditioner" && (
+                                <>
+                                  <option value="HP">HP</option>
+                                  <option value="BTU/h">BTU/h</option>
+                                </>
+                              )}
+                              {item.kind === "washingMachine" && <option value="KG">KG</option>}
+                              {item.kind === "television" && (
+                                <option value="Inches">Inches</option>
+                              )}
+                            </select>
+                          ) : (
+                            <span className="block rounded-lg px-1 py-1.5 text-center text-slate-600">
+                              W
+                            </span>
+                          )}
+                          {item.kind === "airConditioner" && item.powerUnit === "HP" && (
+                            <datalist id={`hp-options-${item.id}`}>
+                              {[0.5, 1, 1.5, 2, 2.5, 3, 5].map((hp) => (
+                                <option key={hp} value={hp} />
+                              ))}
+                            </datalist>
+                          )}
                         </div>
 
                         {/* Usage: Day / Night / Both */}
@@ -1679,19 +2122,41 @@ const inverterText =
                           />
                         </div>
 
-                        {/* Remove Row */}
-                        <div className="col-span-6 sm:col-span-1 text-right sm:text-center">
+                        {/* Duplicate (AC, WM, Printer only) & Remove Row */}
+                        <div className="col-span-6 sm:col-span-1 flex items-center justify-end sm:justify-center gap-1.5">
+                          {isMultiRow && (
+                            <button
+                              type="button"
+                              onClick={() => handleDuplicateAppliance(item.id)}
+                              className="inline-flex items-center gap-1 rounded-md bg-primary/10 px-2 py-1 sm:p-1 text-primary hover:bg-primary hover:text-white transition-colors"
+                              title={`Duplicate ${item.name} row`}
+                              aria-label={`Duplicate ${item.name} row`}
+                            >
+                              <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                              <span className="sm:hidden text-[11px] font-semibold">Duplicate</span>
+                            </button>
+                          )}
                           <button
                             type="button"
                             onClick={() => handleRemoveAppliance(item.id)}
                             className="text-red-500 hover:text-red-700 hover:scale-125 transition-transform font-bold text-lg leading-none p-1"
                             title="Remove item"
+                            aria-label={`Remove ${item.name}`}
                           >
                             ×
                           </button>
                         </div>
+                        </div>
+                        {item.kind === "airConditioner" &&
+                          item.powerUnit === "HP" &&
+                          powerValue === 5 && (
+                            <p className="px-2 text-[10px] text-amber-700">
+                              ⚠️ 5 HP AC usually needs 3-phase supply. For solar, you will need a 3-phase inverter.
+                            </p>
+                          )}
                       </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
 
@@ -2211,7 +2676,7 @@ const inverterText =
                   </div>
 
                   {/* View Alternative and customer budget optimization */}
-                  <details className="group rounded-[20px] border-2 border-dashed border-[#FFB800]/70 bg-white/80 p-4 shadow-[0_10px_28px_rgba(10,26,47,0.05)] sm:p-5">
+                  {/* <details className="group rounded-[20px] border-2 border-dashed border-[#FFB800]/70 bg-white/80 p-4 shadow-[0_10px_28px_rgba(10,26,47,0.05)] sm:p-5">
                     <summary className="flex cursor-pointer list-none items-center gap-3 font-montserrat text-base font-extrabold text-[#0A1A2F] marker:hidden">
                       <span className="grid h-8 w-8 place-items-center rounded-full bg-[#FFF6DF] text-[#D97706]">
                         <Plus className="h-5 w-5 transition-transform group-open:rotate-45" aria-hidden="true" />
@@ -2269,7 +2734,7 @@ const inverterText =
                         </div>
                       )}
                     </div>
-                  </details>
+                  </details> */}
 
                   {/* Dark Banner: Complete Package Price */}
                   {/* <div className="space-y-3 pt-1">
