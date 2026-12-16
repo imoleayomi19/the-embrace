@@ -1105,11 +1105,11 @@ export function SolarCalculator() {
     setTimeout(() => setCartSuccess(false), 3500);
   }
 
-  const inverterText =
+const inverterText =
     totals.recommendedInverterCapacityKva !== null
       ? `1 x ${totals.recommendedInverterCapacityKva} kVA`
       : totals.needsParallelInverters
-        ? `${totals.largestInverterKva} kVA (largest available). Need 2x inverters in parallel`
+        ? `Custom Setup - Contact Us`
         : "No inverter needed";
 
   const batteryText = totals.batteryPlan.recommended
@@ -1900,9 +1900,9 @@ export function SolarCalculator() {
                             </span>
                             <span className="font-montserrat text-sm font-extrabold uppercase tracking-[0.12em]">Inverter</span>
                           </div>
-                          <span className="rounded-full bg-white/10 px-3 py-1.5 text-right font-poppins text-[10px] font-semibold text-white/90">
+                          {/* <span className="rounded-full bg-white/10 px-3 py-1.5 text-right font-poppins text-[10px] font-semibold text-white/90">
                             Calculated: {totals.requiredInverterKva.toFixed(2)} kVA
-                          </span>
+                          </span> */}
                         </div>
                         <div className="p-4 sm:p-5">
                           <p className="font-montserrat text-[10px] font-bold uppercase tracking-[0.14em] text-[#64748B]">
@@ -1911,20 +1911,20 @@ export function SolarCalculator() {
                           <p className="mt-1 break-words font-montserrat text-2xl font-black leading-tight text-[#0A1A2F]">
                             {inverterText}
                           </p>
-                          {totals.needsParallelInverters && (
+                          {/* {totals.needsParallelInverters && (
                             <p className="mt-3 rounded-2xl bg-[#FFF6DF] px-3.5 py-3 font-poppins text-xs font-semibold text-[#815000]">
-                              Need 2x inverters in parallel. The largest inverter we sell is {totals.largestInverterKva} kVA.
+                              Need 2x inverters in parallel.{totals.largestInverterKva} kVA.
                             </p>
                           )}
                           {customerApplication === "Residential" && totals.peakLoadWatts > 2000 && (
                             <p className="mt-3 rounded-2xl bg-[#FFF6DF] px-3.5 py-3 font-poppins text-xs font-semibold text-[#815000]">
                               {totals.peakLoadWatts.toLocaleString()}W is high for residential. Are you running 2 ACs + other heavy loads together?
                             </p>
-                          )}
+                          )} */}
                           <details className="group mt-4 border-t border-[#EEF0F3] pt-3">
-                            {/* <summary className="cursor-pointer list-none font-montserrat text-xs font-bold text-[#64748B] marker:hidden">
+                            <summary className="cursor-pointer list-none font-montserrat text-xs font-bold text-[#64748B] marker:hidden">
                               Why this size?
-                            </summary> */}
+                            </summary>
                             <p className="mt-2 font-poppins text-xs leading-relaxed text-[#64748B]">
                               Peak load is used to set your inverter size.
                             </p>
@@ -2200,13 +2200,13 @@ export function SolarCalculator() {
                           })}
                       </div>
                     ) : (
-                        <p className="rounded-[20px] bg-[#FFF6DF] p-4 font-poppins text-sm text-[#815000]">
-                        {totals.requiresCustomBattery
-                          ? "Your night usage needs a custom battery setup. Please contact us for a custom quote."
-                          : totals.needsParallelInverters
-                            ? `Need 2x inverters in parallel. Our largest inverter is ${totals.largestInverterKva} kVA.`
-                            : "No in-stock package meets the calculated requirements."}
-                      </p>
+                     <p className="rounded-[20px] bg-[#FFF6DF] p-4 font-poppins text-sm text-[#815000]">
+  {totals.requiresCustomBattery
+    ? "Your night usage needs a custom battery setup. Please contact us for a custom quote."
+    : totals.needsParallelInverters
+      ? `Need a bigger system? Contact us and we'll design a custom solution for you.`
+      : "No in-stock package meets the calculated requirements."}
+</p>
                     )}
                   </div>
 

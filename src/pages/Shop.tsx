@@ -777,7 +777,7 @@ function ProductDetail({ product }: { product: SolarProduct }) {
                 <div><dt className="font-semibold text-slate-900">Storage capacity</dt><dd>{isWithoutSolar ? product.systemStorage : configuration?.storage ?? product.systemStorage}</dd></div>
                 <div><dt className="font-semibold text-slate-900">Inverter Cap</dt><dd>{product.powerSize.replace("KW", "kVA")} Hybrid</dd></div>
                 <div><dt className="font-semibold text-slate-900">Solar cap</dt><dd>{isWithoutSolar ? "No solar modules" : configuration?.solar}</dd></div>
-                <div className="col-span-2"><dt className="font-semibold text-slate-900">Load</dt><dd>Pumping machine, washing machine, fridge/freezer, lights, fan, TV, etc.</dd></div>
+                {/* <div className="col-span-2"><dt className="font-semibold text-slate-900">Load</dt><dd>Pumping machine, washing machine, fridge/freezer, lights, fan, TV, etc.</dd></div> */}
               </dl>
             </div>
 
