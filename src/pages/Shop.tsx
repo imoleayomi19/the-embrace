@@ -61,10 +61,19 @@ function Hero() {
             index === activeSlide ? "opacity-100" : "pointer-events-none opacity-0"
           }`}
         >
+          {/* Blurred copy fills the sides on mobile/tablet so there are no empty bars */}
           <img
             src={image}
             alt=""
-            className="absolute inset-0 h-full w-full object-cover"
+            aria-hidden="true"
+            className="absolute inset-0 h-full w-full scale-110 object-cover opacity-70 blur-2xl lg:hidden"
+            draggable={false}
+          />
+          {/* Mobile/tablet: show the full image. Desktop: fill the banner. */}
+          <img
+            src={image}
+            alt=""
+            className="absolute inset-0 h-full w-full object-contain lg:object-cover"
             draggable={false}
           />
           <div className="absolute inset-0 bg-gradient-to-t from-black/20 to-transparent" />
