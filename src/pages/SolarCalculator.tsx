@@ -29,10 +29,15 @@ import { useCart } from "../context/cartStore";
 import calculatorConfig from "../data/solarCalculatorConfig.json";
 import { shopProducts, type SolarConfiguration, type SolarProduct } from "../data/shopProducts";
 import {
+  LITHIUM_DEPTH_OF_DISCHARGE,
   describeBatteryChoice,
+  formatKwh,
   getCatalogPanelWattages,
   getPriceSplit,
   getSoldBatteryConfigs,
+  getStorageNominalKwh,
+  getStorageUsableKwh,
+  getSystemVoltage,
   isInStock,
   planBattery,
   planSolarPanels,
@@ -482,6 +487,8 @@ type Requirements = {
   solarKw: number;
 };
 
+const BATTERY_TOLERANCE_RATIO = 0.9;
+
 type PackageRecommendation = {
   label: string;
   option: PackageOption;
@@ -489,23 +496,8 @@ type PackageRecommendation = {
   shortfalls: string[];
 };
 
-function getStorageCapacityKwh(storage: string, batteryVoltage: number): number {
-  const capacityPattern = /(?:(\d+(?:\.\d+)?)\s*[x×]\s*)?(\d+(?:\.\d+)?)\s*(Ah|kWh)/gi;
-  let capacityKwh = 0;
-  let match: RegExpExecArray | null;
-
-  while ((match = capacityPattern.exec(storage)) !== null) {
-    const quantity = Number(match[1] || 1);
-    const capacity = Number(match[2]);
-    if (match[3].toLowerCase() === "ah") {
-      // Ah ratings in a series-connected battery bank do not multiply by unit count.
-      capacityKwh += (capacity * batteryVoltage) / 1000;
-    } else {
-      capacityKwh += quantity * capacity;
-    }
-  }
-
-  return capacityKwh;
+function formatUsableShortfall(usableKwh: number, requiredKwh: number): string {
+  return `This package provides only ${formatKwh(usableKwh)} kWh usable vs ${requiredKwh.toFixed(1)} kWh needed`;
 }
 
 function getPackageOptions(batteryVoltage: number, peakNightLoadWatts: number): PackageOption[] {
@@ -514,14 +506,14 @@ function getPackageOptions(batteryVoltage: number, peakNightLoadWatts: number): 
       if (typeof configuration.price !== "number") return [];
 
       const inverterCapacityKva = Number.parseFloat(product.powerSize) || 0;
+      const systemVoltage = getSystemVoltage(inverterCapacityKva);
       const solarCapacityKw = Number.parseFloat(configuration.solar) || 0;
       const batteryDescription = configuration.storage || configuration.battery;
-      const batteryCapacityKwh = getStorageCapacityKwh(batteryDescription, batteryVoltage);
-      const depthOfDischarge = batteryDescription.toLowerCase().includes("lithium")
-        ? BATTERY_DEPTH_OF_DISCHARGE
-        : 0.6;
-      const usableBatteryCapacityKwh =
-        batteryCapacityKwh * depthOfDischarge * BATTERY_ROUND_TRIP_EFFICIENCY;
+      const batteryCapacityKwh = getStorageNominalKwh(batteryDescription, systemVoltage);
+      const usableBatteryCapacityKwh = getStorageUsableKwh(
+        batteryDescription,
+        batteryCapacityKwh
+      );
       const maxPvInputWatts = getMaxPvInputWatts(inverterCapacityKva);
       const maxBatteryChargingCurrentAmps = getMaxBatteryChargingCurrentAmps(inverterCapacityKva);
       const pvInputWatts = solarCapacityKw * 1000;
@@ -583,9 +575,9 @@ function getShortfalls(option: PackageOption, requirements: Requirements): strin
       `Inverter (${option.inverterCapacityKva} kVA) is below the required ${requirements.inverterKva.toFixed(1)} kVA.`
     );
   }
-  if (option.batteryCapacityKwh < requirements.batteryKwh - EPSILON) {
+  if (option.usableBatteryCapacityKwh < requirements.batteryKwh - EPSILON) {
     shortfalls.push(
-      `Battery (${option.batteryCapacityKwh.toFixed(1)} kWh) is below the required ${requirements.batteryKwh.toFixed(1)} kWh for your night usage.`
+      formatUsableShortfall(option.usableBatteryCapacityKwh, requirements.batteryKwh)
     );
   }
   if (option.solarCapacityKw < requirements.solarKw - EPSILON) {
@@ -609,13 +601,43 @@ function recommendPackages(
     .filter((entry) => entry.shortfalls.length === 0 && entry.option.compatibilityFailures.length === 0)
     .sort((a, b) => a.option.price - b.option.price);
 
-  // No catalog package satisfies every requirement: show the closest inverter-compatible one, flagged.
+  const withinToleranceMatches = evaluated
+    .filter(
+      (entry) =>
+        entry.option.compatibilityFailures.length === 0 &&
+        entry.option.inverterCapacityKva >= requirements.inverterKva - EPSILON &&
+        entry.option.solarCapacityKw >= requirements.solarKw - EPSILON &&
+        entry.option.usableBatteryCapacityKwh < requirements.batteryKwh - EPSILON &&
+        entry.option.usableBatteryCapacityKwh >=
+          requirements.batteryKwh * BATTERY_TOLERANCE_RATIO - EPSILON
+    )
+    .sort(
+      (a, b) =>
+        b.option.usableBatteryCapacityKwh - a.option.usableBatteryCapacityKwh ||
+        a.option.price - b.option.price
+    );
+
+  // No catalog package strictly satisfies every requirement: show the closest match, flagged.
   if (fullMatches.length === 0) {
+    if (withinToleranceMatches.length > 0) {
+      const toleranceMatch = withinToleranceMatches[0];
+      return [
+        {
+          label: "Closest match",
+          option: toleranceMatch.option,
+          fullyMeets: false,
+          shortfalls: toleranceMatch.shortfalls,
+        },
+      ];
+    }
+
     const closest = evaluated
       .filter((entry) => entry.option.inverterCapacityKva >= requirements.inverterKva - EPSILON)
       .sort(
         (a, b) =>
           a.shortfalls.length - b.shortfalls.length ||
+          Math.max(0, requirements.batteryKwh - a.option.usableBatteryCapacityKwh) -
+            Math.max(0, requirements.batteryKwh - b.option.usableBatteryCapacityKwh) ||
           a.option.compatibilityFailures.length - b.option.compatibilityFailures.length ||
           a.option.price - b.option.price
       )[0];
@@ -632,25 +654,66 @@ function recommendPackages(
   }
 
   const best = fullMatches[0];
+  const closestTolerance = withinToleranceMatches.find(
+    (entry) => entry.option.price < best.option.price
+  );
   const otherProducts = [...new Set(fullMatches.map((entry) => entry.option.product.slug))]
     .filter((slug) => slug !== best.option.product.slug)
     .map((slug) => fullMatches.find((entry) => entry.option.product.slug === slug))
     .filter((entry): entry is (typeof fullMatches)[number] => entry !== undefined)
-    .slice(0, 2);
+    .slice(0, closestTolerance ? 1 : 2);
 
   return [
     { label: "Best-value package", option: best.option, fullyMeets: true, shortfalls: [] },
     ...otherProducts.map((entry) => ({
       label:
         entry.option.inverterCapacityKva > best.option.inverterCapacityKva ||
-        entry.option.batteryCapacityKwh > best.option.batteryCapacityKwh
+        entry.option.usableBatteryCapacityKwh > best.option.usableBatteryCapacityKwh
           ? "Higher-capacity upgrade"
           : "Alternative match",
       option: entry.option,
       fullyMeets: true,
       shortfalls: [] as string[],
     })),
+    ...(closestTolerance
+      ? [
+          {
+            label: "Closest match",
+            option: closestTolerance.option,
+            fullyMeets: false,
+            shortfalls: closestTolerance.shortfalls,
+          },
+        ]
+      : []),
   ];
+}
+
+function getPartialBackupPackages(
+  options: PackageOption[],
+  requirements: Requirements,
+  excludedSlugs: Set<string>
+): PackageRecommendation[] {
+  const candidates = options
+    .filter(
+      (option) =>
+        !excludedSlugs.has(option.product.slug) &&
+        option.compatibilityFailures.length === 0 &&
+        option.inverterCapacityKva >= requirements.inverterKva - EPSILON &&
+        option.solarCapacityKw >= requirements.solarKw - EPSILON &&
+        option.usableBatteryCapacityKwh < requirements.batteryKwh - EPSILON
+    )
+    .sort((a, b) => a.price - b.price);
+
+  const uniqueBySlug = [...new Set(candidates.map((option) => option.product.slug))]
+    .map((slug) => candidates.find((option) => option.product.slug === slug))
+    .filter((option): option is PackageOption => option !== undefined);
+
+  return uniqueBySlug.map((option) => ({
+    label: "PARTIAL BACKUP - Undersized Battery",
+    option,
+    fullyMeets: false,
+    shortfalls: [formatUsableShortfall(option.usableBatteryCapacityKwh, requirements.batteryKwh)],
+  }));
 }
 
 function powerToWatts(value: number, unit: PowerUnit): number {
@@ -748,6 +811,188 @@ function applyUsage(item: Appliance, usage: Usage): Appliance {
   }
   const half = clampHours(Math.max(1, Math.round(totalHours / 2)));
   return { ...item, usage, dayHours: half, nightHours: half };
+}
+
+function PackageRecommendationCard({
+  recommendation,
+  isFeatured,
+  badgeTone,
+  peakNightLoadWatts,
+}: {
+  recommendation: PackageRecommendation;
+  isFeatured: boolean;
+  badgeTone: "featured" | "default" | "warning";
+  peakNightLoadWatts: number;
+}) {
+  const { label, option, fullyMeets, shortfalls } = recommendation;
+  const badgeClass =
+    badgeTone === "featured"
+      ? "bg-[#FFB800] text-[#0A1A2F]"
+      : badgeTone === "warning"
+        ? "bg-[#FFF6DF] text-[#815000]"
+        : "bg-[#EEF0F3] text-[#64748B]";
+
+  const packageSpecifications = (
+    <div
+      className={`mt-4 grid grid-cols-2 gap-3 rounded-[16px] p-4 text-xs sm:grid-cols-4 ${
+        isFeatured ? "bg-white/10" : "bg-[#F7F8FA]"
+      }`}
+    >
+      <div>
+        <span
+          className={`block font-montserrat text-[10px] font-bold uppercase tracking-wider ${
+            isFeatured ? "text-white/60" : "text-[#64748B]"
+          }`}
+        >
+          Inverter
+        </span>
+        <span
+          className={`mt-1 block font-poppins font-semibold ${
+            isFeatured ? "text-white" : "text-[#0A1A2F]"
+          }`}
+        >
+          {option.product.powerSize.replace("KW", "kVA")}
+        </span>
+      </div>
+      <div>
+        <span
+          className={`block font-montserrat text-[10px] font-bold uppercase tracking-wider ${
+            isFeatured ? "text-white/60" : "text-[#64748B]"
+          }`}
+        >
+          Battery
+        </span>
+        <span
+          className={`mt-1 block font-poppins font-semibold ${
+            isFeatured ? "text-white" : "text-[#0A1A2F]"
+          }`}
+        >
+          {option.configuration.battery}
+        </span>
+        <span
+          className={`mt-0.5 block font-poppins text-[11px] ${
+            isFeatured ? "text-white/75" : "text-[#64748B]"
+          }`}
+        >
+          {formatKwh(option.batteryCapacityKwh)} kWh nominal ·{" "}
+          {formatKwh(option.usableBatteryCapacityKwh)} kWh usable
+        </span>
+      </div>
+      <div>
+        <span
+          className={`block font-montserrat text-[10px] font-bold uppercase tracking-wider ${
+            isFeatured ? "text-white/60" : "text-[#64748B]"
+          }`}
+        >
+          PV array
+        </span>
+        <span
+          className={`mt-1 block font-poppins font-semibold ${
+            isFeatured ? "text-white" : "text-[#0A1A2F]"
+          }`}
+        >
+          {option.configuration.panels
+            ? `${option.configuration.panels} ${option.configuration.panelBrand ?? ""}`.trim()
+            : option.configuration.solar}
+        </span>
+      </div>
+      <div>
+        <span
+          className={`block font-montserrat text-[10px] font-bold uppercase tracking-wider ${
+            isFeatured ? "text-white/60" : "text-[#64748B]"
+          }`}
+        >
+          Price
+        </span>
+        <span
+          className={`mt-1 block font-montserrat text-base font-extrabold ${
+            isFeatured ? "text-[#FFB800]" : "text-[#0A1A2F]"
+          }`}
+        >
+          {formatCurrency(option.price)}
+        </span>
+      </div>
+    </div>
+  );
+
+  return (
+    <article
+      className={`relative overflow-hidden rounded-[20px] p-4 shadow-[0_14px_38px_rgba(10,26,47,0.1)] sm:p-5 ${
+        isFeatured ? "bg-[#0A1A2F] text-white" : "bg-white text-[#0A1A2F]"
+      }`}
+    >
+      {isFeatured && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -left-10 top-4 h-32 w-32 rounded-full bg-[#FFB800]/25 blur-3xl"
+        />
+      )}
+      <div className="relative">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <span
+              className={`inline-flex rounded-full px-3 py-1 font-montserrat text-[10px] font-extrabold uppercase tracking-[0.16em] ${badgeClass}`}
+            >
+              {label}
+            </span>
+            <h4
+              className={`mt-2 font-montserrat text-base font-extrabold sm:text-lg ${
+                isFeatured ? "text-white" : "text-[#0A1A2F]"
+              }`}
+            >
+              {option.product.name}
+            </h4>
+            <p
+              className={`mt-1 font-poppins text-xs ${
+                isFeatured ? "text-white/70" : "text-[#64748B]"
+              }`}
+            >
+              {option.product.tagline}
+            </p>
+          </div>
+        </div>
+        {isFeatured ? (
+          packageSpecifications
+        ) : (
+          <details className="group mt-4">
+            <summary className="flex w-fit cursor-pointer list-none items-center gap-2 rounded-full bg-[#F7F8FA] px-4 py-2 font-montserrat text-xs font-bold text-[#0A1A2F] marker:hidden">
+              Compare
+              <Plus className="h-4 w-4 transition-transform group-open:rotate-45" aria-hidden="true" />
+            </summary>
+            {packageSpecifications}
+          </details>
+        )}
+        <p
+          className={`mt-3 font-poppins text-[11px] ${
+            isFeatured ? "text-white/70" : "text-[#64748B]"
+          }`}
+        >
+          Nominal: {formatKwh(option.batteryCapacityKwh)} kWh · Usable:{" "}
+          {formatKwh(option.usableBatteryCapacityKwh)} kWh · Backup at peak night load:{" "}
+          {peakNightLoadWatts > 0 ? formatHours(option.backupHours) : "N/A"}
+        </p>
+        {!fullyMeets && shortfalls.length > 0 && (
+          <ul className="mt-3 list-disc space-y-1 rounded-[16px] bg-[#FFF6DF] px-4 py-3 pl-7 font-poppins text-[11px] font-semibold text-[#815000]">
+            {shortfalls.map((shortfall) => (
+              <li key={shortfall}>{shortfall}</li>
+            ))}
+          </ul>
+        )}
+        <Link
+          to={`/shop/${option.product.slug}`}
+          state={{ configurationId: option.configuration.id }}
+          className={`mt-4 inline-flex items-center gap-2 rounded-full px-4 py-2.5 font-montserrat text-xs font-bold transition-colors ${
+            isFeatured
+              ? "bg-[#FFB800] text-[#0A1A2F] hover:bg-[#FFD15C]"
+              : "bg-[#0A1A2F] text-white hover:bg-[#17395F]"
+          }`}
+        >
+          See What&apos;s Inside
+          <ArrowRight className="h-4 w-4" aria-hidden="true" />
+        </Link>
+      </div>
+    </article>
+  );
 }
 
 export function SolarCalculator() {
@@ -867,7 +1112,11 @@ export function SolarCalculator() {
     // Battery: Option A (single) / Option B (multiple), only sizes we sell
     const batteryPlan = planBattery(requiredBatteryKwh, getSoldBatteryConfigs(shopProducts));
     const maxCatalogBatteryKwh = Math.max(0, ...inStockOptions.map((o) => o.batteryCapacityKwh));
-    const requiresCustomBattery = requiredBatteryKwh > maxCatalogBatteryKwh + EPSILON;
+    const maxCatalogUsableBatteryKwh = Math.max(
+      0,
+      ...inStockOptions.map((o) => o.usableBatteryCapacityKwh)
+    );
+    const requiresCustomBattery = requiredBatteryKwh > maxCatalogUsableBatteryKwh + EPSILON;
 
     // Solar: Qty = CEIL(required kWp x 1000 / panel W) for each catalogue wattage
     const panelPlan = planSolarPanels(requiredSolarKw, getCatalogPanelWattages(shopProducts));
@@ -879,6 +1128,14 @@ export function SolarCalculator() {
     const recommendations = requiresCustomBattery
       ? []
       : recommendPackages(inStockOptions, requirements);
+    const recommendedSlugs = new Set(
+      recommendations.map((entry) => entry.option.product.slug)
+    );
+    const partialBackupPackages = getPartialBackupPackages(
+      inStockOptions,
+      requirements,
+      recommendedSlugs
+    );
     const recommendedPackage = recommendations[0]?.fullyMeets ? recommendations[0].option : undefined;
     const completeSystemCost = recommendedPackage?.configuration.price ?? 0;
     const priceSplit = recommendedPackage
@@ -890,7 +1147,7 @@ export function SolarCalculator() {
     const backupHours = recommendedPackage
       ? recommendedPackage.backupHours
       : peakNightLoadWatts > 0 && plannedBattery
-        ? (plannedBattery.totalKwh * BATTERY_DEPTH_OF_DISCHARGE * BATTERY_ROUND_TRIP_EFFICIENCY) /
+        ? (plannedBattery.totalKwh * LITHIUM_DEPTH_OF_DISCHARGE) /
           (peakNightLoadWatts / 1000)
         : Number.POSITIVE_INFINITY;
 
@@ -963,6 +1220,7 @@ export function SolarCalculator() {
       panelWatts,
       recommendedSolarKwp,
       recommendations,
+      partialBackupPackages,
       recommendedPackage,
       completeSystemCost,
       priceSplit,
@@ -2534,7 +2792,7 @@ const inverterText =
                   {/* Recommended System Configuration Header */}
                     <div className="pt-1">
                       <h3 className="mb-4 font-montserrat text-lg font-extrabold text-[#0A1A2F] sm:text-xl">
-                      Ranked Solar Package Recommendations
+                      Choose available solar package
                     </h3>
 
                     {totals.skippedOutOfStock && (
@@ -2545,124 +2803,25 @@ const inverterText =
                     )}
 
                     {totals.recommendations.length > 0 ? (
-                        <div className="space-y-4">
-                          {totals.recommendations.map(({ label, option, fullyMeets, shortfalls }, index) => {
-                            const packageSpecifications = (
-                              <div
-                                className={`mt-4 grid grid-cols-2 gap-3 rounded-[16px] p-4 text-xs sm:grid-cols-4 ${
-                                  index === 0 ? "bg-white/10" : "bg-[#F7F8FA]"
-                                }`}
-                              >
-                                <div>
-                                  <span className={`block font-montserrat text-[10px] font-bold uppercase tracking-wider ${index === 0 ? "text-white/60" : "text-[#64748B]"}`}>
-                                    Inverter
-                                  </span>
-                                  <span className={`mt-1 block font-poppins font-semibold ${index === 0 ? "text-white" : "text-[#0A1A2F]"}`}>
-                                    {option.product.powerSize.replace("KW", "kVA")}
-                                  </span>
-                                </div>
-                                <div>
-                                  <span className={`block font-montserrat text-[10px] font-bold uppercase tracking-wider ${index === 0 ? "text-white/60" : "text-[#64748B]"}`}>
-                                    Battery
-                                  </span>
-                                  <span className={`mt-1 block font-poppins font-semibold ${index === 0 ? "text-white" : "text-[#0A1A2F]"}`}>
-                                    {option.configuration.battery}
-                                  </span>
-                                </div>
-                                <div>
-                                  <span className={`block font-montserrat text-[10px] font-bold uppercase tracking-wider ${index === 0 ? "text-white/60" : "text-[#64748B]"}`}>
-                                    PV array
-                                  </span>
-                                  <span className={`mt-1 block font-poppins font-semibold ${index === 0 ? "text-white" : "text-[#0A1A2F]"}`}>
-                                    {option.configuration.panels
-                                      ? `${option.configuration.panels} ${option.configuration.panelBrand ?? ""}`.trim()
-                                      : option.configuration.solar}
-                                  </span>
-                                </div>
-                                <div>
-                                  <span className={`block font-montserrat text-[10px] font-bold uppercase tracking-wider ${index === 0 ? "text-white/60" : "text-[#64748B]"}`}>
-                                    Price
-                                  </span>
-                                  <span className={`mt-1 block font-montserrat text-base font-extrabold ${index === 0 ? "text-[#FFB800]" : "text-[#0A1A2F]"}`}>
-                                    {formatCurrency(option.price)}
-                                  </span>
-                                </div>
-                              </div>
-                            );
-
-                            return (
-                              <article
-                                key={`${option.product.slug}:${option.configuration.id}`}
-                                className={`relative overflow-hidden rounded-[20px] p-4 shadow-[0_14px_38px_rgba(10,26,47,0.1)] sm:p-5 ${
-                                  index === 0
-                                    ? "bg-[#0A1A2F] text-white"
-                                    : "bg-white text-[#0A1A2F]"
-                                }`}
-                              >
-                                {index === 0 && (
-                                  <div
-                                    aria-hidden="true"
-                                    className="pointer-events-none absolute -left-10 top-4 h-32 w-32 rounded-full bg-[#FFB800]/25 blur-3xl"
-                                  />
-                                )}
-                                <div className="relative">
-                                  <div className="flex flex-wrap items-start justify-between gap-3">
-                                    <div className="min-w-0">
-                                      <span
-                                        className={`inline-flex rounded-full px-3 py-1 font-montserrat text-[10px] font-extrabold uppercase tracking-[0.16em] ${
-                                          index === 0
-                                            ? "bg-[#FFB800] text-[#0A1A2F]"
-                                            : "bg-[#EEF0F3] text-[#64748B]"
-                                        }`}
-                                      >
-                                        {label}
-                                      </span>
-                                      <h4 className={`mt-2 font-montserrat text-base font-extrabold sm:text-lg ${index === 0 ? "text-white" : "text-[#0A1A2F]"}`}>
-                                        {option.product.name}
-                                      </h4>
-                                      <p className={`mt-1 font-poppins text-xs ${index === 0 ? "text-white/70" : "text-[#64748B]"}`}>
-                                        {option.product.tagline}
-                                      </p>
-                                    </div>
-                                  </div>
-                                  {index === 0 ? (
-                                    packageSpecifications
-                                  ) : (
-                                    <details className="group mt-4">
-                                      <summary className="flex w-fit cursor-pointer list-none items-center gap-2 rounded-full bg-[#F7F8FA] px-4 py-2 font-montserrat text-xs font-bold text-[#0A1A2F] marker:hidden">
-                                        Compare
-                                        <Plus className="h-4 w-4 transition-transform group-open:rotate-45" aria-hidden="true" />
-                                      </summary>
-                                      {packageSpecifications}
-                                    </details>
-                                  )}
-                                  <p className={`mt-3 font-poppins text-[11px] ${index === 0 ? "text-white/70" : "text-[#64748B]"}`}>
-                                    Backup at peak night load:{" "}
-                                    {totals.peakNightLoadWatts > 0 ? formatHours(option.backupHours) : "N/A"}
-                                  </p>
-                                  {!fullyMeets && shortfalls.length > 0 && (
-                                    <ul className="mt-3 list-disc space-y-1 rounded-[16px] bg-[#FFF6DF] px-4 py-3 pl-7 font-poppins text-[11px] font-semibold text-[#815000]">
-                                      {shortfalls.map((shortfall) => (
-                                        <li key={shortfall}>{shortfall}</li>
-                                      ))}
-                                    </ul>
-                                  )}
-                                  <Link
-                                    to={`/shop/${option.product.slug}`}
-                                    state={{ configurationId: option.configuration.id }}
-                                    className={`mt-4 inline-flex items-center gap-2 rounded-full px-4 py-2.5 font-montserrat text-xs font-bold transition-colors ${
-                                      index === 0
-                                        ? "bg-[#FFB800] text-[#0A1A2F] hover:bg-[#FFD15C]"
-                                        : "bg-[#0A1A2F] text-white hover:bg-[#17395F]"
-                                    }`}
-                                  >
-                                    See What&apos;s Inside
-                                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                                  </Link>
-                                </div>
-                              </article>
-                            );
-                          })}
+                      <div className="space-y-4">
+                        {totals.recommendations.map((recommendation, index) => {
+                          const isFeatured = index === 0 && recommendation.fullyMeets;
+                          return (
+                            <PackageRecommendationCard
+                              key={`${recommendation.option.product.slug}:${recommendation.option.configuration.id}`}
+                              recommendation={recommendation}
+                              isFeatured={isFeatured}
+                              badgeTone={
+                                isFeatured
+                                  ? "featured"
+                                  : recommendation.fullyMeets
+                                    ? "default"
+                                    : "warning"
+                              }
+                              peakNightLoadWatts={totals.peakNightLoadWatts}
+                            />
+                          );
+                        })}
                       </div>
                     ) : (
                      <p className="rounded-[20px] bg-[#FFF6DF] p-4 font-poppins text-sm text-[#815000]">
@@ -2672,6 +2831,30 @@ const inverterText =
       ? `Need a bigger system? Contact us and we'll design a custom solution for you.`
       : "No in-stock package meets the calculated requirements."}
 </p>
+                    )}
+
+                    {totals.partialBackupPackages.length > 0 && (
+                      <div className="mt-6 space-y-4">
+                        <div>
+                          <h4 className="font-montserrat text-sm font-extrabold uppercase tracking-[0.08em] text-[#815000]">
+                            PARTIAL BACKUP - Undersized Battery
+                          </h4>
+                          <p className="mt-1 font-poppins text-xs text-[#64748B]">
+                            These packages cover your peak inverter load and solar requirement, but their usable battery capacity is below {totals.requiredBatteryKwh.toFixed(1)} kWh needed for full backup.
+                          </p>
+                        </div>
+                        <div className="space-y-4">
+                          {totals.partialBackupPackages.map((recommendation) => (
+                            <PackageRecommendationCard
+                              key={`partial-${recommendation.option.product.slug}:${recommendation.option.configuration.id}`}
+                              recommendation={recommendation}
+                              isFeatured={false}
+                              badgeTone="warning"
+                              peakNightLoadWatts={totals.peakNightLoadWatts}
+                            />
+                          ))}
+                        </div>
+                      </div>
                     )}
                   </div>
 

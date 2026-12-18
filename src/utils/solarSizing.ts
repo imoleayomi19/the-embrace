@@ -100,6 +100,60 @@ export function planBattery(requiredKwh: number, sold: BatteryChoice[]): Battery
   return { single, multi, recommended };
 }
 
+export const BATTERY_UNIT_VOLTAGE = 12;
+export const LITHIUM_DEPTH_OF_DISCHARGE = 0.9;
+export const TUBULAR_DEPTH_OF_DISCHARGE = 0.5;
+
+export function getSystemVoltage(inverterCapacityKva: number): number {
+  if (inverterCapacityKva <= 1.5) return 12;
+  if (inverterCapacityKva <= 4.5) return 24;
+  return 48;
+}
+
+export function isLithiumStorage(storage: string): boolean {
+  return /lithium|lifepo4/i.test(storage);
+}
+
+/**
+ * Nominal battery bank energy in kWh.
+ * For Ah-rated 12V batteries (e.g. Tubular/Lead-Acid), series batteries build up to systemVoltage
+ * without adding Ah; only parallel strings multiply total Ah.
+ */
+export function getStorageNominalKwh(storage: string, systemVoltage: number): number {
+  const capacityPattern = /(?:(\d+(?:\.\d+)?)\s*[x×]\s*)?(\d+(?:\.\d+)?)\s*(Ah|kWh)/gi;
+  let capacityKwh = 0;
+  let match: RegExpExecArray | null;
+
+  while ((match = capacityPattern.exec(storage)) !== null) {
+    const quantity = Number(match[1] || 1);
+    const capacity = Number(match[2]);
+    if (match[3].toLowerCase() === "ah") {
+      const seriesCount = Math.max(1, Math.round(systemVoltage / BATTERY_UNIT_VOLTAGE));
+      const effectiveVoltage =
+        quantity < seriesCount ? quantity * BATTERY_UNIT_VOLTAGE : systemVoltage;
+      const parallelStrings = quantity < seriesCount ? 1 : quantity / seriesCount;
+      const totalAh = capacity * parallelStrings;
+      capacityKwh += (effectiveVoltage * totalAh) / 1000;
+    } else {
+      capacityKwh += quantity * capacity;
+    }
+  }
+
+  return capacityKwh;
+}
+
+export function getStorageUsableKwh(storage: string, nominalKwh: number): number {
+  const depthOfDischarge = isLithiumStorage(storage)
+    ? LITHIUM_DEPTH_OF_DISCHARGE
+    : TUBULAR_DEPTH_OF_DISCHARGE;
+  return nominalKwh * depthOfDischarge;
+}
+
+export function formatKwh(value: number): string {
+  const rounded = Math.round(value * 100) / 100;
+  return Number.isInteger(rounded) ? rounded.toFixed(1) : String(rounded);
+}
+
 export function describeBatteryChoice(choice: BatteryChoice): string {
   return choice.qty === 1
     ? `1 x ${choice.unitKwh} kWh`
