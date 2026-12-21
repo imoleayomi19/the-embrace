@@ -1727,6 +1727,13 @@ const inverterText =
     ? `https://wa.me/2347061451583?text=${encodeURIComponent(customQuoteMessage)}`
     : whatsappUrl;
 
+  // WhatsApp link for loads bigger than our largest inverter ("Custom Setup - Contact Us")
+  const customSetupMessage =
+    `Hello Embrace Technologies! I used your Solar Load Calculator. ` +
+    `My peak load is ${totals.peakLoadWatts.toLocaleString()} W, which is above your largest inverter (${totals.largestInverterKva} kVA). ` +
+    `I need a custom solar setup. Please contact me.`;
+  const customSetupUrl = `https://wa.me/2347061451583?text=${encodeURIComponent(customSetupMessage)}`;
+
   return (
     <>
       <Helmet>
@@ -2632,7 +2639,21 @@ const inverterText =
                             Our recommended inverter is
                           </p>
                           <p className="mt-1 break-words font-montserrat text-2xl font-black leading-tight text-[#0A1A2F]">
-                            {inverterText}
+                            {totals.needsParallelInverters ? (
+                              <>
+                                Custom Setup -{" "}
+                                <a
+                                  href={customSetupUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="text-[#008F70] underline underline-offset-4 hover:text-[#0A1A2F]"
+                                >
+                                  Contact Us
+                                </a>
+                              </>
+                            ) : (
+                              inverterText
+                            )}
                           </p>
                           {/* {totals.needsParallelInverters && (
                             <p className="mt-3 rounded-2xl bg-[#FFF6DF] px-3.5 py-3 font-poppins text-xs font-semibold text-[#815000]">
@@ -2825,11 +2846,24 @@ const inverterText =
                       </div>
                     ) : (
                      <p className="rounded-[20px] bg-[#FFF6DF] p-4 font-poppins text-sm text-[#815000]">
-  {totals.requiresCustomBattery
-    ? "Your night usage needs a custom battery setup. Please contact us for a custom quote."
-    : totals.needsParallelInverters
-      ? `Need a bigger system? Contact us and we'll design a custom solution for you.`
-      : "No in-stock package meets the calculated requirements."}
+  {totals.requiresCustomBattery ? (
+    "Your night usage needs a custom battery setup. Please contact us for a custom quote."
+  ) : totals.needsParallelInverters ? (
+    <>
+      Need a bigger system?{" "}
+      <a
+        href={customSetupUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="font-bold underline underline-offset-2 hover:text-[#0A1A2F]"
+      >
+        Contact us
+      </a>{" "}
+      and we&apos;ll design a custom solution for you.
+    </>
+  ) : (
+    "No in-stock package meets the calculated requirements."
+  )}
 </p>
                     )}
 
