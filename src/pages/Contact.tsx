@@ -390,7 +390,7 @@ export function Contact() {
             <motion.div {...fadeIn} className="space-y-8">
               <div className="mb-8">
                 <h2 className="text-3xl md:text-4xl lg:text-5xl font-anton font-extrabold mb-4">
-                  <span className="bg-gradient-to-r from-primary via-blue-600 to-secondary bg-clip-text text-transparent">
+                  <span className=" bg-clip-text">
                     Let's Power Your Home & Secure Your Property
                   </span>
                 </h2>

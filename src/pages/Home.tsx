@@ -762,7 +762,7 @@ export function Home() {
               {
                 title: "Solar Maintenance Service",
                 images: [
-                  "./solar-maintenance-service.webp",
+                  "./installation.webp",
                   "./eng-design.webp",
                 ] as const,
                 features: [

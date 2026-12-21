@@ -993,7 +993,6 @@ export function About() {
             >
 
               <h3 className="text-2xl font-black md:text-3xl  mb-12  tracking-wider font-extrabold uppercase bg-gradient-to-r from-[#003399] via-[#0057D9] to-[#00A3FF] bg-clip-text text-transparent font-montserrat">
-
                 OUR COMMITMENT
               </h3>
             </motion.div>

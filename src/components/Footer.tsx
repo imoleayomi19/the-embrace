@@ -73,7 +73,7 @@ export function Footer() {
                 { icon: Facebook, href: 'https://www.facebook.com/share/1JfaLfq7ov/?mibextid=wwXIfr' },
                 { icon: Instagram, href: 'https://www.instagram.com/embracetechnologieslimited?igsh=bGNua2QzYTc4OTVz' },
                 { icon: Linkedin, href: 'https://www.linkedin.com/company/136027320' },
-                { icon: TikTok, href: 'https://www.tiktok.com/@embracetechnologies?_r=1&_t=ZS-97ivVXzhWSq' },
+                { icon: TikTok, href: 'https://www.tiktok.com/@embracetechnologiesltd' }, 
               ].map((social, idx) => (
                 <a
                   key={idx}
