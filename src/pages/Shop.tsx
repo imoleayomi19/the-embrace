@@ -27,14 +27,16 @@ const HERO_PRODUCTS = ["4KW", "6KW", "8KW", "12KW"].flatMap((powerSize) =>
     .filter((product) => product.brand === "IVEM" && product.powerSize === powerSize)
     .slice(0, 3)
 );
+
+// Full Cloudinary URLs. No leading "/" - that would make the browser look for the file on your own site.
 const HERO_SLIDES = [
-  "/shop-slide.webp",
-  "/shop-slide (2).webp",
-  "/shop.png",
+  "https://res.cloudinary.com/ubznmcom/video/upload/v1797841300/shop-hero.mp4",
+  "https://res.cloudinary.com/ubznmcom/video/upload/v1797841299/shop-hero-1.mp4",
 ];
 
 function Hero() {
   const [activeSlide, setActiveSlide] = useState(0);
+  const videoRefs = useRef<Array<HTMLVideoElement | null>>([]);
 
   useEffect(() => {
     const interval = window.setInterval(() => {
@@ -44,37 +46,50 @@ function Hero() {
     return () => window.clearInterval(interval);
   }, []);
 
+  // Only the visible slide plays; the others are paused to save bandwidth and battery.
+  useEffect(() => {
+    videoRefs.current.forEach((video, index) => {
+      if (!video) return;
+      if (index === activeSlide) {
+        video.play().catch(() => {
+          /* autoplay can be blocked; the video stays on its first frame */
+        });
+      } else {
+        video.pause();
+      }
+    });
+  }, [activeSlide]);
+
   const changeSlide = (direction: number) => {
     setActiveSlide((current) => (current + direction + HERO_SLIDES.length) % HERO_SLIDES.length);
   };
 
   return (
     <section
-      className="relative mt-16 h-[260px] w-full overflow-hidden bg-[#0A2540] sm:mt-20 lg:mt-24 lg:h-[400px]"
+      className="relative mt-16 aspect-[12/5] w-full overflow-hidden bg-[#0A2540] sm:mt-20 lg:mt-24 lg:aspect-auto lg:h-[400px]"
       aria-label="Complete hybrid package highlights"
     >
-      {HERO_SLIDES.map((image, index) => (
+      {HERO_SLIDES.map((src, index) => (
         <div
-          key={image}
+          key={src}
           aria-hidden={index !== activeSlide}
           className={`absolute inset-0 transition-opacity duration-700 ${
             index === activeSlide ? "opacity-100" : "pointer-events-none opacity-0"
           }`}
         >
-          {/* Blurred copy fills the sides on mobile/tablet so there are no empty bars */}
-          <img
-            src={image}
-            alt=""
+          {/* Mobile/tablet: show the full video on the navy background. Desktop: fill the banner. */}
+          <video
+            ref={(element) => {
+              videoRefs.current[index] = element;
+            }}
+            src={src}
+            className="absolute inset-0 h-full w-full object-cover"
+            autoPlay={index === 0}
+            muted
+            loop
+            playsInline
+            preload="auto"
             aria-hidden="true"
-            className="absolute inset-0 h-full w-full scale-110 object-cover opacity-70 blur-2xl lg:hidden"
-            draggable={false}
-          />
-          {/* Mobile/tablet: show the full image. Desktop: fill the banner. */}
-          <img
-            src={image}
-            alt=""
-            className="absolute inset-0 h-full w-full object-contain lg:object-cover"
-            draggable={false}
           />
           <div className="absolute inset-0 bg-gradient-to-t from-black/20 to-transparent" />
         </div>
@@ -97,10 +112,10 @@ function Hero() {
         <ChevronRight className="h-5 w-5 sm:h-7 sm:w-7" />
       </button>
 
-      <div className="absolute bottom-6 left-1/2 z-20 flex -translate-x-1/2 gap-2">
-        {HERO_SLIDES.map((image, index) => (
+      <div className="absolute bottom-2 left-1/2 z-20 flex -translate-x-1/2 gap-2 lg:bottom-6">
+        {HERO_SLIDES.map((src, index) => (
           <button
-            key={image}
+            key={src}
             type="button"
             onClick={() => setActiveSlide(index)}
             aria-label={`Show hero slide ${index + 1}`}
