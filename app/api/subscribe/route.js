@@ -59,7 +59,7 @@ export async function POST(request) {
         <div style="border-top: 1px solid #e2e8f0; padding-top: 20px; text-align: center;">
           <p style="font-size: 12px; font-weight: 600; color: #64748b; margin: 0 0 4px 0;">Embrace Technologies Limited</p>
           <p style="font-size: 12px; color: #94a3b8; margin: 0 0 4px 0;">116 Ikorodu-Lagos Road, Haruna Bustop, Ikorodu, Lagos, Nigeria</p>
-          <p style="font-size: 12px; color: #94a3b8; margin: 0;">Phone: +234 706 145 1583 | Email: Info@embracetechng.com</p>
+          <p style="font-size: 12px; color: #94a3b8; margin: 0;">Phone: +234 911 015 2566 | Email: Info@embracetechng.com</p>
         </div>
       </div>
     `;

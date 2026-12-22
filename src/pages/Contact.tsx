@@ -437,7 +437,6 @@ export function Contact() {
                   </div>
                   <h3 className="text-lg font-montserrat font-bold text-primary mb-2">Call Us</h3>
                   <p className="text-slate-600 font-poppins font-normal text-sm leading-relaxed">
-                    +234 706 145 1583<br />
                     +234 911 015 2566
                   </p>
                 </motion.div>

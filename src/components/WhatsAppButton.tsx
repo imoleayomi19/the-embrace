@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 
 export function WhatsAppButton() {
   const [showTooltip, setShowTooltip] = useState(false);
-  const phoneNumber = '2347061451583';
+  const phoneNumber = '2349110152566';
   const message = encodeURIComponent('Hello Embrace Technologies, I am interested in your services and would like to get more information.');
   const whatsappUrl = `https://wa.me/${phoneNumber}?text=${message}`;
 

@@ -1,4 +1,5 @@
 import {
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -79,6 +80,31 @@ type Preset = {
   nightHours: number;
   iconKey: string;
 };
+
+const CALCULATOR_STORAGE_KEY = "solar-calculator-state";
+
+type PersistedCalculatorState = {
+  appliances: Appliance[];
+  hasCalculated: boolean;
+  numericDrafts: Record<string, string>;
+  customerBudget: number | "";
+  customerBudgetDraft: string | null;
+};
+
+function loadCalculatorState(): PersistedCalculatorState {
+  const savedState = sessionStorage.getItem(CALCULATOR_STORAGE_KEY);
+  if (!savedState) {
+    return {
+      appliances: [],
+      hasCalculated: false,
+      numericDrafts: {},
+      customerBudget: "",
+      customerBudgetDraft: null,
+    };
+  }
+
+  return JSON.parse(savedState) as PersistedCalculatorState;
+}
 
 const USAGE_LABELS: Record<Usage, string> = {
   day: "Day only",
@@ -997,17 +1023,17 @@ function PackageRecommendationCard({
 
 export function SolarCalculator() {
   const { addToCart } = useCart();
+  const [initialState] = useState(loadCalculatorState);
 
-  // State: starts empty so nothing is pre-selected when the page loads
-  const [appliances, setAppliances] = useState<Appliance[]>([]);
+  const [appliances, setAppliances] = useState<Appliance[]>(initialState.appliances);
 
-  const [hasCalculated, setHasCalculated] = useState<boolean>(false);
+  const [hasCalculated, setHasCalculated] = useState<boolean>(initialState.hasCalculated);
   const [isCalculating, setIsCalculating] = useState<boolean>(false);
   const [recommendationError, setRecommendationError] = useState<string | null>(null);
   const [customerApplication, setCustomerApplication] = useState<"Residential" | "Commercial">("Residential");
   const [installationLocation, setInstallationLocation] = useState<string>("Lagos");
-  const [customerBudget, setCustomerBudget] = useState<number | "">("");
-  const [customerBudgetDraft, setCustomerBudgetDraft] = useState<string | null>(null);
+  const [customerBudget, setCustomerBudget] = useState<number | "">(initialState.customerBudget);
+  const [customerBudgetDraft, setCustomerBudgetDraft] = useState<string | null>(initialState.customerBudgetDraft);
   const [cartSuccess, setCartSuccess] = useState<boolean>(false);
 
   // Custom appliance inline modal
@@ -1021,9 +1047,27 @@ export function SolarCalculator() {
   const [customNightHours, setCustomNightHours] = useState<number>(3);
   const [customDayHoursDraft, setCustomDayHoursDraft] = useState<string | null>(null);
   const [customNightHoursDraft, setCustomNightHoursDraft] = useState<string | null>(null);
-  const [numericDrafts, setNumericDrafts] = useState<Record<string, string>>({});
+  const [numericDrafts, setNumericDrafts] = useState<Record<string, string>>(initialState.numericDrafts);
 
   const step3Ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (appliances.length === 0 && !hasCalculated) {
+      sessionStorage.removeItem(CALCULATOR_STORAGE_KEY);
+      return;
+    }
+
+    sessionStorage.setItem(
+      CALCULATOR_STORAGE_KEY,
+      JSON.stringify({
+        appliances,
+        hasCalculated,
+        numericDrafts,
+        customerBudget,
+        customerBudgetDraft,
+      } satisfies PersistedCalculatorState)
+    );
+  }, [appliances, hasCalculated, numericDrafts, customerBudget, customerBudgetDraft]);
 
   // -------------------------------------------------------------------------
   // Calculations (day / night split). Requirements first, then loop the catalogue.
@@ -1318,6 +1362,7 @@ export function SolarCalculator() {
 
   // Clear all
   function handleClearAll() {
+    sessionStorage.removeItem(CALCULATOR_STORAGE_KEY);
     setHasCalculated(false);
     setRecommendationError(null);
     setAppliances([]);
@@ -1718,13 +1763,13 @@ const inverterText =
     `\n` +
     `I would like to speak with an engineer to order this system.`
   );
-  const whatsappUrl = `https://wa.me/2347061451583?text=${whatsappText}`;
+  const whatsappUrl = `https://wa.me/2349110152566?text=${whatsappText}`;
   const customQuoteMessage =
     `This load is very high. Our biggest battery setup is ${totals.maxCatalogBatteryKwh} kWh. ` +
     `Based on a night usage of ${totals.nightEnergyKwh.toFixed(1)} kWh, I need about ${totals.requiredBatteryKwh.toFixed(1)} kWh of battery. ` +
     `Please send me a custom quote.`;
   const contactUrl = totals.requiresCustomBattery
-    ? `https://wa.me/2347061451583?text=${encodeURIComponent(customQuoteMessage)}`
+    ? `https://wa.me/2349110152566?text=${encodeURIComponent(customQuoteMessage)}`
     : whatsappUrl;
 
   // WhatsApp link for loads bigger than our largest inverter ("Custom Setup - Contact Us")
@@ -1732,7 +1777,7 @@ const inverterText =
     `Hello Embrace Technologies! I used your Solar Load Calculator. ` +
     `My peak load is ${totals.peakLoadWatts.toLocaleString()} W, which is above your largest inverter (${totals.largestInverterKva} kVA). ` +
     `I need a custom solar setup. Please contact me.`;
-  const customSetupUrl = `https://wa.me/2347061451583?text=${encodeURIComponent(customSetupMessage)}`;
+  const customSetupUrl = `https://wa.me/2349110152566?text=${encodeURIComponent(customSetupMessage)}`;
 
   return (
     <>

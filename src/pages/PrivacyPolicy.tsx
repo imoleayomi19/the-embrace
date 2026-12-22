@@ -218,8 +218,8 @@ export function PrivacyPolicy() {
                     <Phone className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
                     <div>
                       <span className="text-slate-400 block text-[11px] font-semibold uppercase tracking-wider">Telephone / WhatsApp</span>
-                      <a href="tel:07061451583" className="text-primary font-semibold hover:underline">
-                        0706 145 1583
+                      <a href="tel:+2349110152566" className="text-primary font-semibold hover:underline">
+                        0911 015 2566
                       </a>
                     </div>
                   </div>
@@ -680,8 +680,8 @@ export function PrivacyPolicy() {
                   </p>
                   <p className="text-slate-200">
                     <strong>Telephone/WhatsApp:</strong>{" "}
-                    <a href="tel:07061451583" className="text-white hover:text-amber-300 underline font-semibold">
-                      0706 145 1583
+                    <a href="tel:+2349110152566" className="text-white hover:text-amber-300 underline font-semibold">
+                      0911 015 2566
                     </a>
                   </p>
                   <p className="text-slate-200">

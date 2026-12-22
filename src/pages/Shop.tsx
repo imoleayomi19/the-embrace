@@ -218,7 +218,7 @@ function Recommender() {
   const [form, setForm] = useState({ fullName: "", phone: "", address: "" });
 
   const salesEmail = "sales@embracetechng.com";
-  const salesPhone = "+2347061451583";
+  const salesPhone = "+2349110152566";
 
   function recommend() {
     const normalized = query.toLowerCase();
@@ -808,7 +808,7 @@ function ProductDetail({ product }: { product: SolarProduct }) {
             <div className="mt-4 flex flex-col gap-3">
               <button
                 type="button"
-                onClick={() => window.open(`https://wa.me/2347061451583?text=${encodeURIComponent(whatsappMessage)}`, "_blank", "noopener,noreferrer")}
+                onClick={() => window.open(`https://wa.me/2349110152566?text=${encodeURIComponent(whatsappMessage)}`, "_blank", "noopener,noreferrer")}
                 className="inline-flex flex-1 items-center justify-center rounded-sm bg-primary px-5 py-3 font-montserrat text-xs font-bold uppercase tracking-[0.14em] text-white transition hover:bg-secondary hover:text-primary"
               >
                 Buy Now - {priceLabel}
