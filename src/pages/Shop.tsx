@@ -9,9 +9,40 @@ type ShopRestoreSnapshot = {
   application: string;
   brand: string;
   powerSize: string;
+  systemCategory: ShopSystemCategoryFilter;
 };
 
+type ShopSystemCategoryFilter = "all" | "sms" | "felicity";
+
+const SHOP_SYSTEM_FILTER_KEY = "shop-system-category-filter";
+
 let pendingShopRestore: ShopRestoreSnapshot | null = null;
+
+function getProductSystemCategory(product: SolarProduct): Exclude<ShopSystemCategoryFilter, "all"> | null {
+  const systemBadge = product.systemBadge?.toLowerCase() ?? "";
+  if (systemBadge.includes("felicity")) return "felicity";
+  if (systemBadge.includes("sms") || product.brand.toLowerCase() === "sms") return "sms";
+  return null;
+}
+
+function interleaveProductsBySystem(products: SolarProduct[]) {
+  const smsProducts = products.filter((product) => getProductSystemCategory(product) === "sms");
+  const felicityProducts = products.filter((product) => getProductSystemCategory(product) === "felicity");
+  const otherProducts = products.filter((product) => getProductSystemCategory(product) === null);
+  const mixedProducts: SolarProduct[] = [];
+
+  for (let index = 0; index < Math.max(smsProducts.length, felicityProducts.length); index += 1) {
+    if (smsProducts[index]) mixedProducts.push(smsProducts[index]);
+    if (felicityProducts[index]) mixedProducts.push(felicityProducts[index]);
+  }
+
+  return [...mixedProducts, ...otherProducts];
+}
+
+function getSavedSystemCategoryFilter(): ShopSystemCategoryFilter {
+  const savedFilter = sessionStorage.getItem(SHOP_SYSTEM_FILTER_KEY);
+  return savedFilter === "sms" || savedFilter === "felicity" ? savedFilter : "all";
+}
 
 function formatPrice(value: number) {
   return `${value.toLocaleString("en-NG")}`;
@@ -623,30 +654,81 @@ function ProductFilters({
   );
 }
 
+function SystemCategoryTabs({
+  category,
+  setCategory,
+}: {
+  category: ShopSystemCategoryFilter;
+  setCategory: (value: ShopSystemCategoryFilter) => void;
+}) {
+  const counts = {
+    all: shopProducts.length,
+    sms: shopProducts.filter((product) => getProductSystemCategory(product) === "sms").length,
+    felicity: shopProducts.filter((product) => getProductSystemCategory(product) === "felicity").length,
+  };
+  const tabs: Array<{ value: ShopSystemCategoryFilter; label: string }> = [
+    { value: "all", label: "All Products" },
+    { value: "sms", label: "SMS System" },
+    { value: "felicity", label: "Felicity System" },
+  ];
+
+  return (
+    <section className="sticky top-16 z-40 border-y border-slate-200 bg-white/95 px-4 shadow-sm backdrop-blur sm:top-20 sm:px-8" aria-label="Filter by system">
+      <div className="mx-auto max-w-[1200px] overflow-x-auto">
+        <div className="flex min-w-max gap-2 py-3" role="group" aria-label="Product system categories">
+          {tabs.map((tab) => {
+            const isActive = category === tab.value;
+            return (
+              <button
+                key={tab.value}
+                type="button"
+                onClick={() => setCategory(tab.value)}
+                aria-pressed={isActive}
+                className={`shrink-0 rounded-sm border px-4 py-2.5 font-montserrat text-xs font-bold transition-colors sm:px-5 ${
+                  isActive
+                    ? "border-[#0A2540] bg-[#0A2540] text-white shadow-sm"
+                    : "border-slate-200 bg-white text-slate-700 hover:border-secondary hover:text-primary"
+                }`}
+              >
+                {tab.label} ({counts[tab.value]})
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </section>
+  );
+}
+
 function Catalog({
   application,
   brand,
   powerSize,
+  systemCategory,
   setApplication,
   setBrand,
   setPowerSize,
+  setSystemCategory,
   onProductClick,
 }: {
   application: string;
   brand: string;
   powerSize: string;
+  systemCategory: ShopSystemCategoryFilter;
   setApplication: (value: string) => void;
   setBrand: (value: string) => void;
   setPowerSize: (value: string) => void;
+  setSystemCategory: (value: ShopSystemCategoryFilter) => void;
   onProductClick: (product: SolarProduct) => void;
 }) {
   const visibleProducts = useMemo(
-    () => shopProducts.filter((product) =>
+    () => interleaveProductsBySystem(shopProducts).filter((product) =>
+      (systemCategory === "all" || getProductSystemCategory(product) === systemCategory) &&
       (application === "All" || product.application === application) &&
       (brand === "All" || product.brand === brand) &&
       (powerSize === "All" || product.powerSize === powerSize)
     ),
-    [application, brand, powerSize]
+    [application, brand, powerSize, systemCategory]
   );
   const clearFilters = () => {
     setApplication("All");
@@ -674,6 +756,8 @@ function Catalog({
           </p>
         </div>
       </section>
+
+      <SystemCategoryTabs category={systemCategory} setCategory={setSystemCategory} />
 
       <section className="bg-white px-4 py-10" aria-label="Shop filters and featured products">
         <div className="mx-auto grid max-w-[1200px] gap-6 lg:grid-cols-[280px_minmax(0,1fr)] lg:items-center">
@@ -868,7 +952,12 @@ export function Shop({ restoreScroll = false }: { restoreScroll?: boolean }) {
   const [application, setApplication] = useState("All");
   const [brand, setBrand] = useState("All");
   const [powerSize, setPowerSize] = useState("All");
+  const [systemCategory, setSystemCategory] = useState<ShopSystemCategoryFilter>(getSavedSystemCategoryFilter);
   const [restoreSnapshot, setRestoreSnapshot] = useState<ShopRestoreSnapshot | null>(null);
+
+  useEffect(() => {
+    sessionStorage.setItem(SHOP_SYSTEM_FILTER_KEY, systemCategory);
+  }, [systemCategory]);
 
   useLayoutEffect(() => {
     if (!restoreScroll || !pendingShopRestore) return;
@@ -877,6 +966,7 @@ export function Shop({ restoreScroll = false }: { restoreScroll?: boolean }) {
     setApplication(snapshot.application);
     setBrand(snapshot.brand);
     setPowerSize(snapshot.powerSize);
+    setSystemCategory(snapshot.systemCategory);
     setRestoreSnapshot(snapshot);
   }, [restoreScroll]);
 
@@ -892,6 +982,7 @@ export function Shop({ restoreScroll = false }: { restoreScroll?: boolean }) {
       application,
       brand,
       powerSize,
+      systemCategory,
     };
   };
 
@@ -902,9 +993,11 @@ export function Shop({ restoreScroll = false }: { restoreScroll?: boolean }) {
         application={application}
         brand={brand}
         powerSize={powerSize}
+        systemCategory={systemCategory}
         setApplication={setApplication}
         setBrand={setBrand}
         setPowerSize={setPowerSize}
+        setSystemCategory={setSystemCategory}
         onProductClick={saveProductPosition}
       />
     );
